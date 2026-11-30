@@ -128,6 +128,8 @@ assets/               README visuals
 
 🚧 **Active development — early access.** 9 beta testers running it now; piloting with schools. Get in touch via [sudospace.tech](https://sudospace.tech) or [@sudospace.tech](https://instagram.com/sudospace.tech).
 
+**Beta testers may install and use this software for testing and feedback. All other rights reserved.**
+
 ---
 
 <div align="center">
