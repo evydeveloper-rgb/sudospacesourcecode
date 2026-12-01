@@ -1699,6 +1699,11 @@ body.site-mode .crm-site-body { max-width: 880px; margin: 0 auto; padding: 20px 
   width: 32px; height: 32px; flex: none; border: 0; border-radius: 50%;
   background: transparent; color: var(--muted); font-size: 1.2rem; cursor: pointer;
 }
+.channels-hint { cursor: pointer; justify-content: flex-start; }
+.channels-hint .ch-hint-text { flex: 1; min-width: 0; }
+.ch-hint-logos { display: flex; flex: none; }
+.ch-hint-logos img { width: 28px; height: 28px; border-radius: 50%; background: #fff; border: 2px solid var(--color-bg-raised, #fff); }
+.ch-hint-logos img + img { margin-inline-start: -8px; }
 
 /* Agent files */
 .agent-file { border: 1px solid var(--line); border-radius: 12px; margin-top: 9px; overflow: hidden; background: var(--surface-soft); }
@@ -3278,6 +3283,18 @@ input[type="password"], input[type="tel"], input[type="number"], #ssh-key, #devi
 .wc-paste[hidden] { display: none; }
 /* Setup: apps */
 .wx-open { font-weight: 700; color: var(--primary, #4f3fc9); white-space: nowrap; }
+/* Settings > Tailscale: join with an auth key instead of a sign-in link */
+.ts-key { margin: 10px 0 4px; }
+.ts-key summary { cursor: pointer; font-size: .86rem; font-weight: 600; color: var(--ink-2, #555); }
+.ts-key input { width: 100%; margin: 10px 0 8px; }
+.ts-key .microcopy { margin-top: 6px; }
+/* Setup: "connect your apps" -- the most used apps, so the step shows what it is for */
+.wx-apps { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 8px; margin: 4px 0 18px; }
+.wx-app { aspect-ratio: 1; display: grid; place-items: center; border-radius: 12px; background: var(--surface, #fff);
+  border: 1px solid var(--line, #e6e2ee); font-size: .72rem; font-weight: 700; color: var(--ink-2, #555); }
+.wx-app img { width: 60%; height: 60%; object-fit: contain; }
+.wx-more { font-size: .7rem; color: var(--primary, #4f3fc9); }
+.wx-privacy { display: block; margin-top: 14px; text-align: center; font-size: .82rem; color: var(--ink-2, #666); text-decoration: underline; }
 
 .wel-addr-alt summary { cursor: pointer; color: var(--ink-3); font-size: .82rem; font-weight: 600; list-style: none; }
 .wel-addr-alt summary::-webkit-details-marker { display: none; }

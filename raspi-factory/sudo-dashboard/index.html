@@ -95,10 +95,11 @@
       <div class="step-chip" id="step-chip" hidden><span id="step-now">Step 1 of 3</span></div>
     </header>
 
-    <div class="install-hint" id="install-hint" hidden>
-      <div>
-        <strong data-i18n="hint.keepSudoOneTap">Keep sudo one tap away</strong>
-        <small id="install-hint-how">Add this page to your home screen.</small>
+    <div class="install-hint channels-hint" id="install-hint" role="button" tabindex="0" hidden>
+      <span class="ch-hint-logos" aria-hidden="true"><img src="/api/connectors/logo?slug=whatsapp" alt="" onerror="this.remove()"><img src="/api/connectors/logo?slug=telegram" alt="" onerror="this.remove()"></span>
+      <div class="ch-hint-text">
+        <strong data-i18n="hint.channelsTitle">Chat on WhatsApp or Telegram</strong>
+        <small data-i18n="hint.channelsBody">Connect the apps you already use and keep chatting there.</small>
       </div>
       <button id="install-hint-dismiss" type="button" aria-label="Dismiss" data-i18n-attr="aria-label:hint.dismiss">×</button>
     </div>
@@ -318,6 +319,7 @@
             </div>
             <h1 data-i18n="wx.title">connect your apps.</h1>
             <p class="lede" data-i18n="wx.lede">Gmail, Calendar, Shopify and 1,600+ more, through Composio.</p>
+            <div class="wx-apps" aria-label="Apps you can connect" data-i18n-attr="aria-label:wx.appsLabel"><span class="wx-app" title="Gmail"><img src="/api/connectors/logo?slug=gmail" alt="Gmail" loading="lazy" onerror="this.parentNode.textContent='Gm'"></span><span class="wx-app" title="Google Calendar"><img src="/api/connectors/logo?slug=googlecalendar" alt="Google Calendar" loading="lazy" onerror="this.parentNode.textContent='Go'"></span><span class="wx-app" title="Google Drive"><img src="/api/connectors/logo?slug=googledrive" alt="Google Drive" loading="lazy" onerror="this.parentNode.textContent='Go'"></span><span class="wx-app" title="Google Sheets"><img src="/api/connectors/logo?slug=googlesheets" alt="Google Sheets" loading="lazy" onerror="this.parentNode.textContent='Go'"></span><span class="wx-app" title="Outlook"><img src="/api/connectors/logo?slug=outlook" alt="Outlook" loading="lazy" onerror="this.parentNode.textContent='Ou'"></span><span class="wx-app" title="Slack"><img src="/api/connectors/logo?slug=slack" alt="Slack" loading="lazy" onerror="this.parentNode.textContent='Sl'"></span><span class="wx-app" title="Notion"><img src="/api/connectors/logo?slug=notion" alt="Notion" loading="lazy" onerror="this.parentNode.textContent='No'"></span><span class="wx-app" title="Shopify"><img src="/api/connectors/logo?slug=shopify" alt="Shopify" loading="lazy" onerror="this.parentNode.textContent='Sh'"></span><span class="wx-app" title="Zoom"><img src="/api/connectors/logo?slug=zoom" alt="Zoom" loading="lazy" onerror="this.parentNode.textContent='Zo'"></span><span class="wx-app" title="HubSpot"><img src="/api/connectors/logo?slug=hubspot" alt="HubSpot" loading="lazy" onerror="this.parentNode.textContent='Hu'"></span><span class="wx-app" title="Trello"><img src="/api/connectors/logo?slug=trello" alt="Trello" loading="lazy" onerror="this.parentNode.textContent='Tr'"></span><span class="wx-app wx-more" data-i18n="wx.more">+1,600</span></div>
             <ol class="wl-how">
               <li><b>1</b><span><span data-i18n="wx.s1">Make a free Composio account</span> <a class="wx-open" href="https://dashboard.composio.dev" target="_blank" rel="noopener" data-i18n="wx.open">Open Composio</a></span></li>
               <li><b>2</b><span data-i18n-html="wx.s2">Copy your key. It starts with <code>ck_</code></span></li>
@@ -327,6 +329,7 @@
             <button class="primary-button" id="wx-save" type="button" data-i18n="wx.save">Save and continue</button>
             <p class="form-status" id="wx-status" role="status"></p>
             <button class="ghost-button" id="wx-skip" type="button" data-i18n="welcome.skipForNow">Skip for now</button>
+            <a class="wx-privacy" href="https://composio.dev/privacy" target="_blank" rel="noopener" data-i18n="wx.privacy">Read Composio's privacy policy</a>
           </div>
 
           <!-- last step on the anywhere link — a password of their own -->
@@ -2308,6 +2311,12 @@
                 <div class="settings-subgroup" data-i18n="ts.title">Your own Tailscale</div>
                 <p class="microcopy" data-i18n="ts.intro">Gives sudo an address that never changes, on your own private network. Install the free Tailscale app on your phone and sign in with the same account; your home-screen icon then works anywhere. You sign in with your own Tailscale account: Sudo runs nothing in between.</p>
                 <button class="primary-button" id="ts-connect" type="button" data-i18n="ts.connect">Connect Tailscale</button>
+                <details class="ts-key" id="ts-key-wrap">
+                  <summary data-i18n="ts.keyToggle">Have a Tailscale auth key?</summary>
+                  <input id="ts-key" type="password" autocomplete="off" spellcheck="false" autocapitalize="off" dir="ltr" placeholder="tskey-auth-…">
+                  <button class="ghost-button" id="ts-key-save" type="button" data-i18n="ts.keySave">Connect with this key</button>
+                  <p class="microcopy" data-i18n="ts.keyNote">Make one in your Tailscale admin under Settings › Keys. It is used once to join your network and is not stored.</p>
+                </details>
                 <a class="primary-button ts-link" id="ts-signin" href="#" target="_blank" rel="noopener" hidden data-i18n="ts.signin">Sign in to Tailscale</a>
                 <div class="remote-box" id="ts-box" hidden>
                   <a id="ts-url" href="#" target="_blank" rel="noopener"></a>
@@ -4904,24 +4913,27 @@
         : t('files.summaryDefault');
     }
 
+    // The banner under the top bar: chat with sudo from the apps people already
+    // use. It opens Channels, goes away for good when dismissed, and is not
+    // shown once WhatsApp or Telegram is linked.
     function renderInstallHint() {
-      const ua = navigator.userAgent;
-      const isIOS = /iPad|iPhone|iPod/.test(ua)
-        || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-      $('install-hint-how').textContent = isIOS ? t('hint.ios') : t('hint.other');
+      const ch = setupChannels();
+      if (ch.whatsapp || ch.telegram) $('install-hint').hidden = true;
     }
 
     function initInstallHint() {
-      const standalone = window.matchMedia('(display-mode: standalone)').matches
-        || window.navigator.standalone === true;
       let dismissed = false;
-      try { dismissed = localStorage.getItem('sudo-install-hint') === 'dismissed'; } catch (_) {}
-      if (standalone || dismissed) return;
-      renderInstallHint();
-      $('install-hint').hidden = false;
+      try { dismissed = localStorage.getItem('sudo-channels-hint') === 'dismissed'; } catch (_) {}
+      if (dismissed) return;
+      const hint = $('install-hint');
+      const ch = setupChannels();
+      hint.hidden = !!(ch.whatsapp || ch.telegram);
+      const open = () => { setTab('channels'); };
+      hint.addEventListener('click', e => { if (!e.target.closest('#install-hint-dismiss')) open(); });
+      hint.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
       $('install-hint-dismiss').addEventListener('click', () => {
-        $('install-hint').hidden = true;
-        try { localStorage.setItem('sudo-install-hint', 'dismissed'); } catch (_) {}
+        hint.hidden = true;
+        try { localStorage.setItem('sudo-channels-hint', 'dismissed'); } catch (_) {}
       });
     }
 
@@ -5092,6 +5104,7 @@
       const connected = !!ts.address;
       const waiting = !connected && (ts.state === 'installing' || ts.state === 'signin');
       $('ts-connect').hidden = connected || waiting || ts.state === 'needs_https';
+      $('ts-key-wrap').hidden = connected || waiting || ts.state === 'needs_https';
       $('ts-signin').hidden = !(waiting && ts.auth_url);
       if (ts.auth_url) $('ts-signin').href = ts.auth_url;
       $('ts-box').hidden = !connected || ts.state === 'needs_https';
@@ -5116,14 +5129,15 @@
       try { renderTailscale(await api('/api/tailscale', {}, 20000)); } catch (_) { stopTsPoll(); }
     }
 
-    async function tailscaleAction(action, button) {
+    async function tailscaleAction(action, button, extra) {
       if (button) button.disabled = true;
       try {
         renderTailscale(await api('/api/tailscale', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action }),
+          body: JSON.stringify({ action, ...(extra || {}) }),
         }, 100000));
+        if (action === 'authkey') $('ts-key').value = '';
       } catch (error) {
         $('ts-status').textContent = error.message;
       } finally {
@@ -5446,6 +5460,14 @@
       accountsLabel.textContent = t('wa.accountsHeading');
       body.append(accountsLabel);
       ['owner', 'agent'].forEach(id => body.append(renderWaAccount(id, info.accounts[id] || {}, info)));
+      // The owner's own WhatsApp was linked as the agent's number too; the
+      // server unlinked it there so the two could not answer each other.
+      if (info.same_number) {
+        const same = document.createElement('p');
+        same.className = 'whatsapp-error';
+        same.textContent = t('wa.sameNumber');
+        body.append(same);
+      }
 
       const status = document.createElement('p');
       status.className = 'form-status'; status.id = 'wa-status';
@@ -7377,6 +7399,7 @@
       { id: 'openai', name: 'OpenAI' },
       { id: 'anthropic', name: 'Anthropic' },
       { id: 'gemini', name: 'Google Gemini' },
+      { id: 'moonshot', name: 'Kimi (Moonshot AI)' },
     ];
 
     // Same rules as detect_provider() in server.py, so the box can say whose
@@ -7390,6 +7413,7 @@
       if (l.startsWith('sk-ant-')) return 'anthropic';
       if (l.startsWith('aiza')) return 'gemini';
       if (/^sk-(proj|svcacct|admin)-/.test(l)) return 'openai';
+      if (/^sk-(ms|kimi)-/.test(l)) return 'moonshot';
       if (l.startsWith('sk-')) return /^sk-[0-9a-f]{32}$/.test(k) ? 'deepseek' : 'openai';
       return null;
     }
@@ -9584,6 +9608,11 @@
       if (state.tab === 'welcome') {
         renderHowTo();
         renderWelcomeDots();
+        // The brain step: Sudo credit starts a moment after the button press
+        // (its key is made on the server), so the first answer can still say
+        // "not in use yet". Redraw on every status refresh, or the step sat on
+        // that answer with no Next button even once the credit was ready.
+        if (state.welcomeStep === 5 && !$('welcome-step5').hidden) renderCloudStep();
       }
       if (state.settingPage) {
         $('detail-title').textContent = $(state.settingPage).querySelector('.setting-head strong').textContent;
@@ -10017,6 +10046,11 @@
     });
     $('ts-connect').addEventListener('click', event => tailscaleAction('connect', event.currentTarget));
     $('ts-retry').addEventListener('click', event => tailscaleAction('retry', event.currentTarget));
+    $('ts-key-save').addEventListener('click', event => {
+      const key = $('ts-key').value.trim();
+      if (!key) { $('ts-status').textContent = t('ts.keyEmpty'); return; }
+      tailscaleAction('authkey', event.currentTarget, { key });
+    });
     $('ts-disconnect').addEventListener('click', event => tailscaleAction('disconnect', event.currentTarget));
     $('ts-funnel').addEventListener('change', event => tailscaleAction(event.currentTarget.checked ? 'funnel_on' : 'funnel_off'));
     $('ts-copy').addEventListener('click', event => copyText($('ts-url').textContent, event.currentTarget));

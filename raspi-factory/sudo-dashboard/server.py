@@ -542,7 +542,7 @@ def apply_wifi_country(code):
             pass
 
 
-PROVIDERS = ("openrouter", "openai", "anthropic", "gemini", "venice", "deepseek")
+PROVIDERS = ("openrouter", "openai", "anthropic", "gemini", "venice", "deepseek", "moonshot")
 ROUTING_MODES = ("auto", "fixed")
 
 
@@ -567,6 +567,10 @@ def detect_provider(key):
         return "gemini"
     if lowered.startswith(("sk-proj-", "sk-svcacct-", "sk-admin-")):
         return "openai"
+    # Kimi (Moonshot AI). Its plain keys are "sk-" + letters and digits, the
+    # same shape as OpenAI's older keys, so only these forms are recognised.
+    if lowered.startswith(("sk-ms-", "sk-kimi-")):
+        return "moonshot"
     if lowered.startswith("sk-"):
         return "deepseek" if re.fullmatch(r"[0-9a-f]{32}", candidate[3:]) else "openai"
     return None
@@ -581,6 +585,7 @@ DIRECT_BRAINS = (
     ("openai", "OpenAI", "GPT-5.4 mini"),
     ("gemini", "Google Gemini", "Gemini 3.5 Flash"),
     ("deepseek", "DeepSeek", "DeepSeek Chat"),
+    ("moonshot", "Kimi (Moonshot AI)", "Kimi K2.6"),
 )
 
 
@@ -716,6 +721,25 @@ def credit_switch_on():
     return True
 
 
+def credit_hand_off_to_own_key():
+    """Credit is used up: stop thinking on it if the owner saved a key of
+    their own (Settings > AI brain), and say whose. None when there is none,
+    so the owner is told to top up instead."""
+    cfg = read_json_file(CONFIG)
+    keys = cfg.get("provider_keys") or {}
+    own = next((p for p, _name, _model in DIRECT_BRAINS if keys.get(p)), None)
+    if not own or not credit_in_use(cfg):
+        return None
+    with CREDIT_LOCK:
+        d = credit_read()
+        d["wanted"] = False        # a fresh credit key must not take over again
+        credit_write(d)
+    cfg.pop("openrouter_key", None)
+    write_json_file(CONFIG, cfg)
+    apply_settings()
+    return PROVIDER_LABELS.get(own, own)
+
+
 def credit_take(out):
     """Keep what the service said: the balance, and a key it handed over
     (shown once). A new key replaces the old one in the config too."""
@@ -814,6 +838,18 @@ def credit_notify_loop():
                     left = float(out.get("remaining_usd") or 0)
                     data = credit_read()
                     level = "out" if left <= 0.02 else "low" if left < CREDIT_LOW_USD else ""
+                    # Out of credit, but the owner saved a key of their own
+                    # (Kimi, DeepSeek, ...): carry on with that instead of
+                    # going quiet. Topping up later and choosing Sudo credit
+                    # in Settings switches back.
+                    own = credit_hand_off_to_own_key() if level == "out" else None
+                    if own:
+                        notify_owner(f"Your sudo used up its Sudo credit, so it now runs on your own {own} key.")
+                        with CREDIT_LOCK:
+                            d = credit_read()
+                            d["warned"] = level
+                            credit_write(d)
+                        level = ""
                     if level and data.get("warned") != level:
                         link = (read_text(PUBLIC_URL_FILE) or "").strip()
                         where = f" ({link})" if link.startswith("https://") else ""
@@ -1910,6 +1946,7 @@ MODEL_LABELS = {
 PROVIDER_LABELS = {
     "openrouter": "OpenRouter", "openai": "OpenAI", "anthropic": "Anthropic",
     "gemini": "Google Gemini", "venice": "Venice AI", "deepseek": "DeepSeek",
+    "moonshot": "Kimi (Moonshot AI)",
 }
 # The vision pair the OpenClaw config points image turns at. Keep in step with
 # configure-openclaw.sh.
@@ -3665,6 +3702,28 @@ def openclaw_whatsapp_state() -> dict:
             "connected": bool(account.get("connected")),
             "number": (number or numbers.get(account_id, "")) if account.get("linked") else "",
         }
+    # The owner's own WhatsApp linked as the agent's number (in both places, or
+    # only there): two connections would answer in "Message yourself" and take
+    # each other's replies for the owner's -- a loop -- or the agent would
+    # message people as the owner. Unlink it from the agent's place and say
+    # why; configure-openclaw.sh also keeps that account off meanwhile.
+    def _digits(n):
+        return re.sub(r"\D", "", str(n or ""))
+    agent_d = _digits(numbers.get("agent"))
+    if agent_d and agent_d in (_digits(numbers.get("owner")), _digits(state["owner_number"])):
+        try:
+            openclaw_rpc("channels.logout", {"channel": "whatsapp", "accountId": "agent"})
+        except Exception as exc:
+            print(f"WhatsApp: could not unlink the agent account linked to the owner's own number: {exc}")
+        numbers.pop("agent", None)
+        state["accounts"].pop("agent", None)
+        learned = True
+        cfg = read_json_file(CONFIG)
+        cfg["whatsapp_same_number_at"] = int(time.time())
+        write_json_file(CONFIG, cfg)
+    notice_at = int((read_json_file(CONFIG) or {}).get("whatsapp_same_number_at") or 0)
+    state["same_number"] = bool(notice_at and time.time() - notice_at < 7 * 86400
+                                and not (state["accounts"].get("agent") or {}).get("linked"))
     if learned:
         cfg = read_json_file(CONFIG)
         cfg["whatsapp_numbers"] = numbers
@@ -5432,6 +5491,26 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
             except (ValueError, json.JSONDecodeError):
                 body = {}
             action = body.get("action")
+            if action == "authkey":
+                # An auth key from the owner's own Tailscale. Passed to the
+                # helper in a private file it deletes at once; never kept in
+                # config.json, logged or sent back.
+                key = str(body.get("key") or "").strip()
+                if not re.fullmatch(r"tskey-[a-z]+-[A-Za-z0-9_-]{8,200}", key):
+                    self.send_json({"error": "That doesn't look like a Tailscale auth key. It starts with tskey-auth-."}, code=400)
+                    return True
+                key_file = "/opt/sudo/.tailscale-authkey"
+                try:
+                    fd = os.open(key_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+                    with os.fdopen(fd, "w") as fh:
+                        fh.write(key)
+                except OSError as exc:
+                    self.send_json({"error": f"Could not hand the key over: {exc}"}, code=500)
+                    return True
+                write_json_file(TAILSCALE_STATUS, {"state": "installing", "message": "", "link": "", "at": int(time.time())})
+                run_privileged("sudo-tailscale-connect", TAILSCALE_SCRIPT, "connect-key", key_file, wait=False)
+                self.send_json(tailscale_state())
+                return True
             args = {"connect": ["connect"], "retry": ["serve"], "funnel_on": ["funnel", "on"],
                     "funnel_off": ["funnel", "off"], "disconnect": ["disconnect"]}.get(action)
             if not args:
@@ -6293,7 +6372,7 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
                 if pasted and not provider:
                     self.send_json({
                         "error": "That doesn't look like a key from OpenRouter, DeepSeek, "
-                                 "OpenAI, Anthropic or Google Gemini."
+                                 "OpenAI, Anthropic, Google Gemini or Kimi."
                     }, code=400)
                     return True
                 if provider:

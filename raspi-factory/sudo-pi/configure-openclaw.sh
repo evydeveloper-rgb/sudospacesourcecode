@@ -44,7 +44,7 @@ elif sudo.get("openrouter_key_source", "sudo") == "own" and sudo.get("user_openr
 elif sudo.get("openrouter_key"):
     print("openrouter " + sudo["openrouter_key"])
 else:
-    for p in ("anthropic", "openai", "gemini", "deepseek"):
+    for p in ("anthropic", "openai", "gemini", "deepseek", "moonshot"):
         if pk.get(p):
             print(p + " " + pk[p])
             break
@@ -201,18 +201,20 @@ DIRECT = {
     "openai": ("openai/gpt-5.4-mini", "openai"),
     "gemini": ("google/gemini-3.5-flash", "google"),
     "deepseek": ("deepseek/deepseek-chat", None),
+    "moonshot": ("moonshot/kimi-k2.6", None),
 }
 SUDO_PROVIDER_PLUGINS = {"anthropic", "openai", "google"}
 pk_all = sudo.get("provider_keys") or {}
 has_or = bool(pk_all.get("openrouter") or sudo.get("openrouter_key")
               or (sudo.get("openrouter_key_source", "sudo") == "own" and sudo.get("user_openrouter_key")))
-direct = None if has_or else next((p for p in ("anthropic", "openai", "gemini", "deepseek") if pk_all.get(p)), None)
+direct = None if has_or else next((p for p in ("anthropic", "openai", "gemini", "deepseek", "moonshot") if pk_all.get(p)), None)
 pl_cfg = cfg.setdefault("plugins", {})
 pl_cfg["allow"] = [x for x in pl_cfg.get("allow", []) if x not in SUDO_PROVIDER_PLUGINS]
 for pid in SUDO_PROVIDER_PLUGINS:
     pl_cfg.get("entries", {}).pop(pid, None)
 providers_cfg = cfg.setdefault("models", {}).setdefault("providers", {})
 providers_cfg.pop("deepseek", None)
+providers_cfg.pop("moonshot", None)
 if direct:
     model_id, plugin = DIRECT[direct]
     defaults["model"] = {"primary": model_id}
@@ -221,6 +223,13 @@ if direct:
         pl_cfg["allow"].append(plugin)
         pl_cfg.setdefault("entries", {})[plugin] = {"enabled": True}
         defaults["imageModel"] = {"primary": model_id}   # these read images too
+    elif direct == "moonshot":
+        # Kimi (Moonshot AI): OpenAI-compatible, defined here like DeepSeek
+        # (OpenClaw's own Moonshot plugin is not bundled). K2.6 reads images.
+        providers_cfg["moonshot"] = {
+            "baseUrl": "https://api.moonshot.ai/v1", "api": "openai-completions",
+            "models": [{"id": "kimi-k2.6", "name": "Kimi K2.6", "input": ["text", "image"]}]}
+        defaults["imageModel"] = {"primary": model_id}
     else:
         providers_cfg["deepseek"] = {
             "baseUrl": "https://api.deepseek.com/v1", "api": "openai-completions",
@@ -410,8 +419,19 @@ if whatsapp_installed:
         if pid not in plugins.setdefault("allow", []):
             plugins["allow"].append(pid)
         plugins.setdefault("entries", {})[pid] = {"enabled": True}
-    numbers = sudo.get("whatsapp_numbers") or {}
+    numbers = dict(sudo.get("whatsapp_numbers") or {})
     owner_number = (sudo.get("whatsapp_owner_number") or numbers.get("owner") or "").strip()
+    # The same WhatsApp linked twice (as "my WhatsApp" and as the agent's own
+    # number): both connections would answer in "Message yourself" and each
+    # take the other's reply for the owner's -- a loop. Run it as the owner's
+    # account only and leave the agent's connection off until a different
+    # number is linked there. The dashboard says so in Channels.
+    _d = lambda n: re.sub(r"\D", "", str(n or ""))
+    same_wa_twice = bool(numbers.get("agent")) and _d(numbers.get("agent")) in (_d(owner_number), _d(numbers.get("owner"))) \
+        and bool(_d(numbers.get("agent")))
+    if same_wa_twice:
+        print("WhatsApp: the agent's number is the owner's own WhatsApp -- agent account left off")
+        numbers.pop("agent", None)
     allow = [owner_number] if owner_number else []
     default_account = "agent" if numbers.get("agent") or not numbers.get("owner") else "owner"
     # The agent's own number may also message the people on the owner's list
@@ -478,6 +498,8 @@ if whatsapp_installed:
             "agent": wa_account("agent", {"dmPolicy": "allowlist", "allowFrom": agent_allow}),
         },
     }
+    if same_wa_twice:
+        cfg["channels"]["whatsapp"]["accounts"]["agent"]["enabled"] = False
     print(f"WhatsApp: reaches the owner via {default_account}, owner number "
           f"{'known' if owner_number else 'not known yet'}")
 

@@ -8,6 +8,8 @@
 # also opens without the app, from anywhere. Sudo runs nothing in between.
 #
 #   tailscale.sh connect        install if needed, start, wait for the sign-in
+#   tailscale.sh connect-key F  the same, but join with an auth key the owner
+#                               pasted (in file F, deleted at once) -- no sign-in
 #   tailscale.sh serve          give the dashboard its https address (after sign-in)
 #   tailscale.sh funnel on|off  also reachable without the Tailscale app
 #   tailscale.sh disconnect     sign out and stop
@@ -31,7 +33,7 @@ fail() { status failed "$1" "${2:-}"; echo "FAILED: $1"; exit 1; }
 # feature (HTTPS certificates, Funnel) is off for the tailnet.
 admin_link() { grep -oE 'https://login\.tailscale\.com/f/[A-Za-z0-9/?=&._-]+' "$1" | head -1; }
 
-connect() {
+install_tailscale() {
   if ! command -v tailscale >/dev/null 2>&1; then
     status installing "Installing Tailscale…"
     # Tailscale's own installer: adds their package repository and installs.
@@ -41,6 +43,35 @@ connect() {
     rm -f /tmp/tailscale-install.sh
   fi
   systemctl enable --now tailscaled
+}
+
+# Join with an auth key from the owner's own Tailscale (Settings > Keys), for
+# someone who manages the device remotely and would rather not open a sign-in
+# link on it. The key is moved to a root-only file, handed to Tailscale by
+# path (never on the command line, where `ps` would show it), and deleted
+# whatever happens. It is never written anywhere else or logged.
+connect_key() {
+  local src="${1:-}" key=/run/sudo-tailscale-authkey
+  [ -f "$src" ] || fail "No key was received. Paste it again."
+  ( umask 077; tr -d '\r\n ' < "$src" > "$key" )
+  rm -f "$src"
+  trap 'rm -f "$key"' EXIT
+  install_tailscale
+  status signin "Joining your Tailscale network…"
+  # --force-reauth: the key decides whose network this is, even if the
+  # device was signed in to another one before.
+  if timeout 120 tailscale up --force-reauth --auth-key="file:$key" \
+       --hostname="$(hostname)" --accept-dns=false; then
+    rm -f "$key"
+    serve
+  else
+    rm -f "$key"
+    fail "Tailscale did not accept that key. Check it is a valid auth key that has not expired, then try again."
+  fi
+}
+
+connect() {
+  install_tailscale
   status signin "Waiting for you to sign in to Tailscale…"
   # Blocks until the owner has signed in (or gives up after ten minutes); the
   # dashboard reads the sign-in link from `tailscale status --json` meanwhile.
@@ -89,8 +120,9 @@ disconnect() {
 
 case "${1:-}" in
   connect)    connect ;;
+  connect-key) connect_key "${2:-}" ;;
   serve)      serve ;;
   funnel)     funnel "${2:-}" ;;
   disconnect) disconnect ;;
-  *) echo "usage: tailscale.sh connect|serve|funnel on|off|disconnect"; exit 2 ;;
+  *) echo "usage: tailscale.sh connect|connect-key FILE|serve|funnel on|off|disconnect"; exit 2 ;;
 esac

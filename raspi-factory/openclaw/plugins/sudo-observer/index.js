@@ -193,18 +193,107 @@ export default {
     const runChannel = (event, ctx) =>
       [ctx?.channel, ctx?.messageProvider, ctx?.channelId, event?.channelId].includes("whatsapp")
         || String(ctx?.sessionKey || "").includes(":whatsapp:") ? "whatsapp" : undefined;
-    const block = (reason) => ({ outcome: "block", reason: `sudo-observer: ${reason}`, category: "read_only_account" });
+    const block = (reason, category = "read_only_account") =>
+      ({ outcome: "block", reason: `sudo-observer: ${reason}`, category });
+
+    // --- Loop guards, on every WhatsApp account ---------------------------
+    // An agent answering itself is the one failure that runs all night and
+    // costs money while nobody watches. These checks sit here, in the gate
+    // that is proven to hold, and do not depend on how WhatsApp was set up:
+    //
+    //   - the agent's own number is never someone to take instructions from;
+    //   - an inbound message that is one of the agent's own recent replies is
+    //     an echo, however it got back in (WhatsApp's own echo filter misses
+    //     echoes that come back under the chat's @lid address);
+    //   - too many runs in one chat in a few minutes is a loop that no single
+    //     rule caught -- two Sudo devices linked to the same person's
+    //     WhatsApp answering each other in "Message yourself", or two agents
+    //     that were each allowed to reply to the other. The chat is paused for
+    //     a while and the device records it so a problem report shows it.
+    //
+    // Scheduled runs (reminders, check-ins) start no loop and are not counted.
+    const ECHO_MS = 3 * 60 * 1000;
+    const LOOP_WINDOW_MS = 3 * 60 * 1000;
+    const LOOP_MAX_RUNS = 15;   // a person typing fast and getting answers stays well under this
+    const LOOP_PAUSE_MS = 10 * 60 * 1000;
+    const LOOP_FILE = "/opt/sudo/whatsapp-loop-guard.json";
+    const squash = (value) => String(value ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+    const sentRecently = [];
+    function rememberSent(value) {
+      const s = squash(value);
+      if (s.length < 12) return; // "ok", "done" -- too short to tell apart from the owner
+      const now = Date.now();
+      sentRecently.push({ s, at: now });
+      while (sentRecently.length && (sentRecently.length > 200 || now - sentRecently[0].at > ECHO_MS)) sentRecently.shift();
+    }
+    // Just what was typed: the prompt arrives as
+    //   [WhatsApp <number> <time>] (self): <text>     ("Name: " instead of "(self): " from others)
+    // and in "Message yourself" the agent's replies start with its "[Name]".
+    // A quoted reply ("[Replying to ...] ... [/Replying]") carries the agent's
+    // words on purpose, so it is left out.
+    function typedText(prompt) {
+      let t = String(prompt ?? "").replace(/\[Replying to[\s\S]*?\[\/Replying\]/g, " ");
+      t = t.replace(/^\s*\[[^\]\n]*\]\s*/, "");              // the envelope header
+      t = t.replace(/^\s*(\(self\)|[^:\n]{1,60}):\s/, "");   // the sender label
+      t = t.replace(/^\s*\[[^\]\n]{1,40}\]\s*/, "");         // the agent's "[Name]" reply prefix
+      return squash(t);
+    }
+    function isOwnReply(prompt) {
+      const body = typedText(prompt);
+      if (body.length < 12) return false;
+      const now = Date.now();
+      // The whole message is one of the agent's replies, or one piece of a
+      // long reply WhatsApp split. "Send this to mom: <the agent's text>" is
+      // the owner's, not an echo, and does not match.
+      return sentRecently.some((m) => now - m.at <= ECHO_MS
+        && (body === m.s || (body.length >= 24 && m.s.includes(body))));
+    }
+    const runsByChat = new Map();
+    function loopTripped(key) {
+      const now = Date.now();
+      const entry = runsByChat.get(key) || { runs: [], pausedUntil: 0 };
+      if (entry.pausedUntil > now) return true;
+      entry.runs = entry.runs.filter((t) => now - t < LOOP_WINDOW_MS);
+      entry.runs.push(now);
+      if (entry.runs.length > LOOP_MAX_RUNS) {
+        entry.pausedUntil = now + LOOP_PAUSE_MS;
+        entry.runs = [];
+        runsByChat.set(key, entry);
+        writeJson(LOOP_FILE, { tripped_at: now, chat: key, paused_until: entry.pausedUntil,
+          runs: LOOP_MAX_RUNS + 1, window_seconds: LOOP_WINDOW_MS / 1000 });
+        api.logger.warn(`sudo-observer: loop guard tripped in ${key}, pausing replies there for ${LOOP_PAUSE_MS / 60000} minutes`);
+        return true;
+      }
+      runsByChat.set(key, entry);
+      if (runsByChat.size > 500) runsByChat.delete(runsByChat.keys().next().value);
+      return false;
+    }
+    api.on("reply_payload_sending", async (event) => { rememberSent(event?.payload?.text); }, { priority: 10 });
+    api.on("message_sending", async (event) => { rememberSent(event?.content); }, { priority: 10 });
 
     api.on("before_agent_run", async (event, ctx) => {
       try {
         if (runChannel(event, ctx) !== "whatsapp") return;
-        if ((event?.accountId ?? ctx?.accountId) !== "owner") return;
+        const account = event?.accountId ?? ctx?.accountId;
         const sender = digits(event?.senderId ?? ctx?.senderId);
         // Reminders and check-ins are started by the schedule, so no sender
         // comes with them. Blocking them meant no reminder ever reached an
         // owner on this account. message_sending below still limits what they
         // send to the owner's own chat.
         const scheduled = ["cron", "heartbeat"].includes(ctx?.trigger) && (!sender || sender === owner);
+        if (!scheduled) {
+          if (agentNumber && agentNumber !== owner && sender === agentNumber) {
+            api.logger.warn(`sudo-observer: blocked a run started by the agent's own number (account ${account || "?"})`);
+            return block("the agent's own number", "loop_guard");
+          }
+          if (isOwnReply(event?.prompt)) {
+            api.logger.warn(`sudo-observer: blocked a run on the agent's own reply coming back (account ${account || "?"})`);
+            return block("the agent's own reply came back", "loop_guard");
+          }
+          const chatKey = `${account || "?"}:${ctx?.sessionKey || ctx?.chatId || sender || "?"}`;
+          if (loopTripped(chatKey)) return block("too many replies in one chat, paused", "loop_guard");
+        }
+        if (account !== "owner") return;
         if (!watchOnly() && owner && (sender === owner || scheduled)) return;
         api.logger.warn("sudo-observer: blocked an agent run on the owner's own WhatsApp (read-only)");
         return block("the owner's own WhatsApp is read-only");
