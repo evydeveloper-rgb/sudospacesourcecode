@@ -43,7 +43,7 @@
   31% { opacity: 1; transform: translateY(-3px); }
 }
 
-/* Sticky rather than in the flow. Six lines are taller than a phone and an
+/* Sticky rather than in the flow. A few lines can be taller than a phone and an
    iOS captive sheet is shorter again, so in normal flow the one way onward
    lands below the fold on the exact screen where being stuck is fatal. This
    way it is on screen the moment it exists, whatever the sheet height. */
@@ -57,7 +57,7 @@
 .go { text-decoration: none; }
 
 /* Someone who reads faster than it writes should not be made to wait. */
-/* The scene runs a good twenty seconds at this pace. Anyone who reads faster
+/* The scene takes several seconds at this pace. Anyone who reads faster
    than it writes needs a way past that they can actually see. */
 .skip {
   display: block; margin: 14px auto 0; padding: 9px 18px;
@@ -92,23 +92,11 @@
 
 <main class="wrap">
   <div id="script" role="log" aria-live="polite">
-    <p class="line">Oh — hello.<br><br>This is the first time I've been switched on.</p>
+    <p class="line">Oh — hello. This is the first time I've been switched on.</p>
 
-    <p class="line">I should say: I'm not finished. The box is built, but nobody's decided
-      who I am yet. That part was left to you.</p>
+    <p class="line">Nobody's decided who I am yet. That part is up to you.</p>
 
-    <p class="line">First though — I need to get onto your network.</p>
-
-    <p class="line">Right now this page is coming from the little computer itself. It's
-      broadcasting its own Wi-Fi and your phone is talking straight to it. Nothing else in
-      the world can reach us here.</p>
-
-    <p class="line">Your phone won't like that for long — it'll notice there's no internet
-      and start looking for a way out.</p>
-
-    <p class="line">So point me at your home Wi-Fi. Then I can put this page on your network
-      instead, reachable from any device in the house, and we can get on with building me
-      properly.</p>
+    <p class="line">First, connect me to your Wi-Fi.</p>
 
     <div class="typing" id="typing" hidden aria-hidden="true"><i></i><i></i><i></i></div>
   </div>
@@ -139,7 +127,7 @@
   var at = 0;
   var over = false;
 
-  // Six lines are taller than a phone, and an iOS captive sheet is shorter
+  // The lines can be taller than a phone, and an iOS captive sheet is shorter
   // again -- left alone, the way onward lands below the fold and looks like it
   // is missing. Follow the text down as it arrives, the way a chat does.
   function follow(node) {
