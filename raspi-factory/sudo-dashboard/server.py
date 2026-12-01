@@ -2413,11 +2413,15 @@ def _local_brief(cfg):
         user = ""
     named = f" Their name is {user}." if user else ""
     model = active_local_model()
-    tail = f"You are the {model} model, running privately on this device."
+    tail = f"You are {local_model_label(model)}, a model running privately on this device."
     if model == LOCAL_MODEL:
         # The 270M greeter recites anything it is told it cannot do (see the
         # docstring); for it the chat page says what needs the cloud instead.
-        tail += " A cloud model can be added for bigger jobs."
+        # It used to be told "A cloud model can be added for bigger jobs."
+        # and, asked what model it was, answered "I am a cloud model" -- then
+        # copied that line into every reply after (testhome, 2026-12-01). So
+        # the word "cloud" stays out of its brief altogether.
+        pass
     else:
         # Asked to connect Gmail, a 4B model said it "can't make requests
         # that could compromise user security" -- an invented reason. Say the
@@ -2670,6 +2674,17 @@ def update_state():
 
 def active_local_model():
     return (read_text(LOCALMODEL_ACTIVE) or "").strip() or LOCAL_MODEL
+
+
+def local_model_label(model):
+    """"Gemma 3 270M" for gemma3:270m; the id itself for a model not in the
+    catalog. Called at request time, after LOCAL_CATALOG is defined."""
+    return next((m["name"] for m in LOCAL_CATALOG if m["id"] == model), model)
+
+
+def _same_reply(a, b):
+    norm = lambda s: re.sub(r"[\W_]+", " ", str(s or "").lower()).strip()
+    return bool(norm(a)) and norm(a) == norm(b)
 
 
 # Models offered for the device, smallest first. Sizes are the real download
@@ -3027,8 +3042,16 @@ def local_model_chat(message, history=None, cfg=None):
     the opening line of a new conversation.
     """
     cfg = cfg if cfg is not None else read_json_file(CONFIG)
-    messages = [{"role": "system", "content": local_system_prompt(cfg)}]
-    for turn in (history or [])[-LOCAL_HISTORY_TURNS:]:
+    model = active_local_model()
+    system = {"role": "system", "content": local_system_prompt(cfg)}
+    # The 270M greeter copies whatever it said before: one wrong answer ("I
+    # am a cloud model") came back word for word to "hi", "u r local" and
+    # every message after it. It gets one exchange of history, not three, and
+    # a line it has already said is not shown to it twice.
+    turns = (history or [])[-(2 if model == LOCAL_MODEL else LOCAL_HISTORY_TURNS):]
+    past = []
+    said = []
+    for turn in turns:
         role = "assistant" if turn.get("role") == "agent" else "user"
         text = str(turn.get("text") or "").strip()[:MAX_CHAT_LEN]
         # Status notices that older versions saved into the chat as if the
@@ -3036,34 +3059,40 @@ def local_model_chat(message, history=None, cfg=None):
         # in, the model picks the theme up and keeps asking for a key.
         if role == "assistant" and STATUS_NOTICE.search(text):
             continue
+        if role == "assistant":
+            if any(_same_reply(text, s) for s in said):
+                continue
+            said.append(text)
         if text:
-            messages.append({"role": role, "content": text})
+            past.append({"role": role, "content": text})
     # Two questions small models get wrong from the brief alone: tested on a
     # Pi, Llama 3.2 3B answered "what model are you" with "a private model"
     # and Gmail with a plain no. A note right beside the question works where
     # the same words at the top of the brief did not.
-    model = active_local_model()
-    note = ""
+    notes = []
     if ASKS_WHICH_MODEL.search(message):
-        name = next((m["name"] for m in LOCAL_CATALOG if m["id"] == model), model)
-        note = f"If this asks what model you are: you are {name}, running on this device."
-    elif NEEDS_CLOUD.search(message) and not agent_brain(cfg):
-        note = ("This asks for something you can't do from this device (apps, the web, "
-                "reminders). Say so in a sentence, and say a cloud model can do it: they can "
-                "connect one in Settings. Don't give another reason.")
-    if note and model != LOCAL_MODEL:   # the 270M greeter would read the note out
-        messages.append({"role": "system", "content": note})
+        # Every model, the greeter too: read out word for word it is still
+        # the right answer (left out, the 270M said "I am a cloud model").
+        notes.append(f"You are {local_model_label(model)}, running on this device. Answer with it.")
+    elif NEEDS_CLOUD.search(message) and not agent_brain(cfg) and model != LOCAL_MODEL:
+        # Not for the 270M greeter, which would read the note out.
+        notes.append("This asks for something you can't do from this device (apps, the web, "
+                     "reminders). Say so in a sentence, and say a cloud model can do it: they can "
+                     "connect one in Settings. Don't give another reason.")
     # The name goes in for every model: even read out word for word, "Your
     # name is Pepper." is the right answer.
     if ASKS_NAME.search(message):
         agent = (cfg.get("agent_name") or "sudo").strip()[:32]
-        messages.append({"role": "system", "content": f"Your name is {agent}. Answer with it."})
+        notes.append(f"Your name is {agent}. Answer with it.")
     user_name = (cfg.get("user_name") or "").strip()[:64]
     if ASKS_MY_NAME.search(message) and user_name.lower() not in ("", "friend", "someone"):
-        messages.append({"role": "system", "content": f"Their name is {user_name}. Answer with it."})
-    messages.append({"role": "user", "content": message})
+        notes.append(f"Their name is {user_name}. Answer with it.")
+    tail = [{"role": "system", "content": n} for n in notes] + [{"role": "user", "content": message}]
+    messages = [system] + past + tail
+    # Asked again without the history if the answer is one it already gave.
+    fresh = [system] + tail
+    earlier = said + [str(t.get("text") or "") for t in (history or []) if t.get("role") == "agent"][-3:]
 
-    model = active_local_model()
     body = {
         "model": model,
         "messages": messages,
@@ -3078,22 +3107,33 @@ def local_model_chat(message, history=None, cfg=None):
     # thinking and hand back an empty answer.
     if "thinking" in local_model_caps(model):
         body["think"] = False
-    payload = json.dumps(body).encode("utf-8")
-    request = urllib.request.Request(
-        f"{OLLAMA_URL}/api/chat", data=payload,
-        headers={"Content-Type": "application/json"}, method="POST",
-    )
+    def make_request(msgs):
+        return urllib.request.Request(
+            f"{OLLAMA_URL}/api/chat", data=json.dumps({**body, "messages": msgs}).encode("utf-8"),
+            headers={"Content-Type": "application/json"}, method="POST",
+        )
+    request = make_request(messages)
     # The page waits 130s, so a slow first load (the model going into memory)
     # gets one long try. A quick failure -- Ollama not running, a reply that
     # came back empty -- gets a second try, after starting Ollama if it was
     # down. Why it failed goes to the log, which is the only way to tell
     # "not installed" from "installed but not answering" afterwards.
     started = time.time()
+    retried_fresh = False
     for attempt in (1, 2):
         try:
             with urllib.request.urlopen(request, timeout=110 if attempt == 1 else 60) as response:
                 data = json.loads(response.read().decode("utf-8"))
             reply = ((data.get("message") or {}).get("content") or "").strip()
+            if reply and not retried_fresh and past and any(_same_reply(reply, e) for e in earlier):
+                # Copied from the history: ask once more without it.
+                retried_fresh = True
+                try:
+                    with urllib.request.urlopen(make_request(fresh), timeout=60) as response:
+                        again = json.loads(response.read().decode("utf-8"))
+                    reply = ((again.get("message") or {}).get("content") or "").strip() or reply
+                except Exception as exc:  # noqa: BLE001 - keep the first answer
+                    print(f"on-device model {model} retry without history failed: {exc}", flush=True)
             if reply:
                 note_local_answer(model, True)
                 return reply
