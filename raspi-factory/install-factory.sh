@@ -208,6 +208,7 @@ cp "${BOOT}/sudo-pi/install-whatsapp-bridge.sh" /usr/local/bin/sudo-install-what
 cp "${BOOT}/sudo-pi/unlink-whatsapp.sh" /usr/local/bin/sudo-unlink-whatsapp.sh
 cp "${BOOT}/sudo-pi/sudo-curate.sh" /usr/local/bin/sudo-curate.sh
 cp "${BOOT}/sudo-pi/spend-guard.py" /usr/local/bin/sudo-spend-guard.py
+cp "${BOOT}/sudo-pi/openclaw-dist-patches.py" /usr/local/bin/sudo-openclaw-dist-patches.py
 cp "${BOOT}/sudo-pi/sudo-update.sh" /usr/local/bin/sudo-update.sh
 cp "${BOOT}/sudo-pi/reset-setup.sh" /usr/local/bin/sudo-reset-setup.sh
 cp "${BOOT}/sudo-pi/sudo-autoupdate.sh" /usr/local/bin/sudo-autoupdate.sh

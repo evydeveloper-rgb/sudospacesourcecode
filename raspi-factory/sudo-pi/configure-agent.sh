@@ -431,6 +431,16 @@ printf '[Service]\nRestartPreventExitStatus=78\n' > "$OC_DROPIN/20-no-config-loo
 # a settings save, an update, a reboot.
 printf '[Service]\nExecCondition=/bin/sh -c "! test -f /opt/sudo/spend-paused.json"\n' \
   > "$OC_DROPIN/30-spend-pause.conf"
+# Two fixes to OpenClaw 2026.6.11's own code (see the script): without them,
+# once the agent had read a long file every later tool result reached it
+# blank (an owner's 97,000-word book, Dec 2026). Re-checked on every gateway
+# start, so a reinstall of OpenClaw cannot silently drop them; "-" so a
+# problem here never stops the gateway.
+if [ -f /usr/local/bin/sudo-openclaw-dist-patches.py ]; then
+  printf '[Service]\nExecStartPre=-/usr/bin/python3 /usr/local/bin/sudo-openclaw-dist-patches.py\n' \
+    > "$OC_DROPIN/40-dist-patches.conf"
+  /usr/bin/python3 /usr/local/bin/sudo-openclaw-dist-patches.py || true
+fi
 # The watcher itself. Written here rather than only in install-factory.sh so
 # devices that update (which re-runs this script) get it too.
 if [ ! -f /etc/systemd/system/sudo-spend-watch.timer ]; then
