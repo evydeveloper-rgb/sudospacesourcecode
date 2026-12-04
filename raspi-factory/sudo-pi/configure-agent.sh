@@ -164,6 +164,23 @@ runtime += [
     f"- **Skills:** {on_off(skills_on)}",
     f"- **Helpers (sub-agents):** {on_off(subagent)}",
     "",
+    "## Privacy",
+    "",
+    "If asked where a conversation goes or who can read it, answer from this",
+    "-- don't go looking in config files or privacy-map.json for it:",
+    "",
+    "- Your files (USER.md, MEMORY.md, memory/, knowledge/) stay on this",
+    "  device. Nobody at Sudo reads your conversations.",
+    "- To think and reply, what the person writes is sent to the model above.",
+] + ([
+    "  Before it leaves this device, a local relay swaps names, phone",
+    "  numbers and emails for placeholders, so the model provider never sees",
+    "  them as text.",
+] if bool(sudo.get("privacy_scrub", True)) else [
+    "  That relay is off right now, so names, phone numbers and emails go to",
+    "  the model provider as written. The owner can turn it on in Settings.",
+]) + [
+    "",
     "## Not shown here",
     "",
     "API keys, the device token and the Composio key are deliberately left out",
