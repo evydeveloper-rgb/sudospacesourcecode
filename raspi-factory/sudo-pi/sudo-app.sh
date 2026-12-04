@@ -59,6 +59,17 @@ code_hash() {
   ( cd "$1" && find . -type f ! -name app.json ! -path './data/*' ! -path '*/__pycache__/*' -print0       | sort -z | xargs -0 -r sha256sum ) | sha256sum | cut -c1-16
 }
 
+# App code belongs to the device's own user, so Claude Code (which runs as
+# that user, on the owner's Claude plan) can build and change it. Saved data
+# stays with sudoapps, and the app itself still runs as sudoapps.
+code_owner() {   # $1 = app dir
+  local dev
+  dev="$(getent passwd 1000 | cut -d: -f1)"
+  [ -n "$dev" ] || return 0
+  chown "$dev:" "$1" 2>/dev/null
+  find "$1" -mindepth 1 -maxdepth 1 ! -name data ! -name app.json -exec chown -R "$dev:" {} + 2>/dev/null
+}
+
 copy_code() {   # $1 = source dir, $2 = destination dir
   tar -C "$1" --exclude=./data --exclude=./app.json --exclude='__pycache__' -cf - . | tar -C "$2" --no-same-owner -xf -
   chmod -R a+rX "$2"
@@ -128,6 +139,7 @@ case "$cmd" in
     port="$(free_port)"
     mkdir -p "$APPS/$slug/data"
     chown "$USERNAME:$USERNAME" "$APPS/$slug/data"; chmod 750 "$APPS/$slug/data"
+    code_owner "$APPS/$slug"
     python3 - "$APPS/$slug/app.json" "$slug" "$name" "$icon" "$port" <<'PY'
 import json, sys, time
 path, slug, name, icon, port = sys.argv[1:6]
@@ -205,6 +217,7 @@ EOF
         builtin_meta "$src/app.json" "$dst/app.json" "$port" "$ship"
         echo "$s: installed on port $port"; changed=1
       fi
+      code_owner "$dst"
       mkdir -p "$dst/data"; chown -R "$USERNAME:$USERNAME" "$dst/data"; chmod 750 "$dst/data"
       if [ -n "$nostart" ]; then
         write_unit "$s"; systemctl daemon-reload 2>/dev/null; systemctl enable "sudo-app-$s.service" >/dev/null 2>&1 || true

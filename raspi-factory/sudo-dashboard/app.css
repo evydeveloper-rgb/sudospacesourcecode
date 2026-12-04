@@ -1804,6 +1804,30 @@ body.welcome-mode .install-hint { display: none !important; }
   background: transparent; color: var(--muted); font-size: 1.15rem; cursor: pointer;
 }
 
+/* Chat: connect a Claude plan for app builds. Same frame as the cloud nudge,
+   a warm rail, and the steps open inside it. */
+.claude-nudge {
+  width: min(100%, 720px); margin: 0 auto 10px; padding: 10px 12px;
+  border: 1px solid var(--line); border-inline-start: 3px solid var(--amber);
+  border-radius: var(--radius); background: var(--color-bg-raised);
+}
+.claude-nudge-row { display: flex; align-items: center; gap: 10px; }
+.claude-mark { width: 30px; height: 30px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--amber-tint); color: var(--ink); }
+.claude-mark svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+.claude-nudge-text { flex: 1 1 auto; min-width: 0; }
+#claude-nudge .claude-nudge-row .cloud-nudge-actions { flex: none; width: auto; }
+#claude-nudge .claude-nudge-row .cloud-nudge-actions button:last-child { position: static; }
+.claude-nudge strong { display: block; font-size: .79rem; }
+.claude-nudge small { display: block; margin-top: 2px; color: var(--muted); font-size: .69rem; line-height: 1.35; }
+.claude-nudge .cloud-nudge-actions button:first-child { padding: 8px 11px; border: 0; border-radius: 10px; background: var(--ink); color: var(--color-bg-raised); font-size: .72rem; font-weight: 700; cursor: pointer; }
+.claude-flow { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.claude-wait { margin: 0 0 8px; font-size: .8rem; color: var(--ink-2); }
+.claude-open { display: inline-flex; align-items: center; text-decoration: none; margin: 2px 0 10px; }
+.claude-code-row { display: flex; gap: 8px; align-items: center; }
+.claude-code-row input { flex: 1; min-width: 0; min-height: 42px; padding: 8px 12px; border: 1.5px solid var(--line-2); border-radius: var(--radius); background: var(--surface); color: var(--ink); font-family: var(--font-mono); font-size: .8rem; }
+.claude-code-row .primary-button { width: auto; flex: none; margin: 0; }
+body.keyboard-open .claude-nudge:not(:focus-within) { display: none !important; }
+
 /* Welcome: step dots */
 .welcome-steps { display: flex; gap: 6px; margin-bottom: 18px; }
 .welcome-steps span {
