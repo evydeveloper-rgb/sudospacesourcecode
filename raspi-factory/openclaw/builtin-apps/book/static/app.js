@@ -122,6 +122,33 @@ const WORDS = {
     "hist.restoreConfirm": "Put the whole book back the way it was then?",
     "hist.restored": "The book is back the way it was. Nothing was lost.",
     "hist.restoreNote": "The book as it is now is saved first, so you can come back to it.",
+    "notes.foundTitle": "Your agent already wrote notes on this book",
+    "notes.foundLede": "Bring them in to see each point next to the chapter it is about, and have your agent apply them.",
+    "notes.inChat": "In your chat, {when}",
+    "notes.inFile": "{name}, saved {when}",
+    "notes.use": "Use these notes",
+    "notes.notThese": "Not these",
+    "notes.reading": "Your agent is sorting its notes by chapter…",
+    "notes.readingNote": "This takes a minute or two. You can close this page.",
+    "notes.title": "Your agent’s notes",
+    "notes.summary": "{points} points, in {chapters} chapters and about the whole book.",
+    "notes.none": "No points to change were found in these notes.",
+    "notes.open": "See the notes",
+    "notes.again": "Try again",
+    "notes.lede": "From {source}",
+    "notes.applyAll": "Apply the notes",
+    "notes.applyOne": "Apply to this chapter",
+    "notes.started": "Your agent is applying the notes. You’ll review each edit.",
+    "notes.whole": "The whole book",
+    "notes.full": "The full notes",
+    "notes.kind.spelling": "Spelling",
+    "notes.kind.grammar": "Grammar",
+    "notes.kind.style": "Style",
+    "notes.kind.structure": "Structure",
+    "notes.kind.facts": "Facts",
+    "notes.kind.other": "Note",
+    "notes.applyNote": "Your agent can make the spelling, grammar and style changes for you, chapter by chapter. Points about facts and how the book is built are yours to decide, so it leaves those alone. Nothing changes until you keep each edit.",
+    "notes.youDecide": "You decide",
   },
   es: {
     'app.name': 'Libro', 'crumb.dashboard': 'Panel',
@@ -242,6 +269,33 @@ const WORDS = {
     "hist.restoreConfirm": "¿Dejar todo el libro como estaba entonces?",
     "hist.restored": "El libro volvió a como estaba. No se perdió nada.",
     "hist.restoreNote": "Primero se guarda el libro tal como está ahora, para que puedas volver a él.",
+    "notes.foundTitle": "Tu asistente ya escribió notas sobre este libro",
+    "notes.foundLede": "Tráelas para ver cada punto junto al capítulo al que se refiere y pedir a tu asistente que las aplique.",
+    "notes.inChat": "En tu chat, {when}",
+    "notes.inFile": "{name}, guardado {when}",
+    "notes.use": "Usar estas notas",
+    "notes.notThese": "Estas no",
+    "notes.reading": "Tu asistente está ordenando sus notas por capítulo…",
+    "notes.readingNote": "Tarda uno o dos minutos. Puedes cerrar esta página.",
+    "notes.title": "Las notas de tu asistente",
+    "notes.summary": "{points} puntos, en {chapters} capítulos y sobre todo el libro.",
+    "notes.none": "En estas notas no hay puntos que cambiar.",
+    "notes.open": "Ver las notas",
+    "notes.again": "Intentar de nuevo",
+    "notes.lede": "De {source}",
+    "notes.applyAll": "Aplicar las notas",
+    "notes.applyOne": "Aplicar a este capítulo",
+    "notes.started": "Tu asistente está aplicando las notas. Revisarás cada cambio.",
+    "notes.whole": "Todo el libro",
+    "notes.full": "Las notas completas",
+    "notes.kind.spelling": "Ortografía",
+    "notes.kind.grammar": "Gramática",
+    "notes.kind.style": "Estilo",
+    "notes.kind.structure": "Estructura",
+    "notes.kind.facts": "Datos",
+    "notes.kind.other": "Nota",
+    "notes.applyNote": "Tu asistente puede hacer los cambios de ortografía, gramática y estilo por ti, capítulo a capítulo. Los puntos sobre datos y la estructura del libro los decides tú, así que no los toca. Nada cambia hasta que aceptes cada cambio.",
+    "notes.youDecide": "Decides tú",
   },
   zh: {
     'app.name': '书稿', 'crumb.dashboard': '控制台',
@@ -362,6 +416,33 @@ const WORDS = {
     "hist.restoreConfirm": "把整本书恢复成当时的样子吗？",
     "hist.restored": "书已恢复原样，什么都没有丢。",
     "hist.restoreNote": "会先保存现在的书，你随时可以再回来。",
+    "notes.foundTitle": "你的助手已经为这本书写过笔记",
+    "notes.foundLede": "导入后，每一条都会显示在对应的章节旁边，还可以让助手直接按笔记修改。",
+    "notes.inChat": "在你的聊天里，{when}",
+    "notes.inFile": "{name}，{when}保存",
+    "notes.use": "使用这些笔记",
+    "notes.notThese": "不是这些",
+    "notes.reading": "助手正在按章节整理笔记…",
+    "notes.readingNote": "需要一两分钟，你可以关掉这个页面。",
+    "notes.title": "助手的笔记",
+    "notes.summary": "共 {points} 条，涉及 {chapters} 章和整本书。",
+    "notes.none": "这些笔记里没有需要修改的地方。",
+    "notes.open": "查看笔记",
+    "notes.again": "再试一次",
+    "notes.lede": "来自{source}",
+    "notes.applyAll": "按笔记修改",
+    "notes.applyOne": "只改这一章",
+    "notes.started": "助手正在按笔记修改，之后你会逐条审阅。",
+    "notes.whole": "整本书",
+    "notes.full": "完整笔记",
+    "notes.kind.spelling": "拼写",
+    "notes.kind.grammar": "语法",
+    "notes.kind.style": "文风",
+    "notes.kind.structure": "结构",
+    "notes.kind.facts": "事实",
+    "notes.kind.other": "备注",
+    "notes.applyNote": "助手可以一章一章地替你改拼写、语法和文风。关于事实和全书结构的问题由你决定，助手不会改动。只有你保留每处修改，书才会改变。",
+    "notes.youDecide": "由你决定",
   },
   ar: {
     'app.name': 'الكتاب', 'crumb.dashboard': 'لوحة التحكم',
@@ -482,6 +563,33 @@ const WORDS = {
     "hist.restoreConfirm": "هل تعيد الكتاب كله إلى ما كان عليه حينها؟",
     "hist.restored": "عاد الكتاب كما كان، ولم يضِع شيء.",
     "hist.restoreNote": "يُحفظ الكتاب بحالته الآن أولًا، لتستطيع الرجوع إليه.",
+    "notes.foundTitle": "كتب مساعدك ملاحظات عن هذا الكتاب من قبل",
+    "notes.foundLede": "أحضرها لترى كل نقطة بجانب الفصل الذي تخصه، ودع مساعدك يطبّقها.",
+    "notes.inChat": "في محادثتك، {when}",
+    "notes.inFile": "{name}، حُفظ {when}",
+    "notes.use": "استخدم هذه الملاحظات",
+    "notes.notThese": "ليست هذه",
+    "notes.reading": "يرتّب مساعدك ملاحظاته حسب الفصول…",
+    "notes.readingNote": "يستغرق ذلك دقيقة أو دقيقتين. يمكنك إغلاق هذه الصفحة.",
+    "notes.title": "ملاحظات مساعدك",
+    "notes.summary": "{points} نقطة، في {chapters} فصول وعن الكتاب كله.",
+    "notes.none": "لم نجد في هذه الملاحظات نقاطًا تحتاج إلى تغيير.",
+    "notes.open": "اعرض الملاحظات",
+    "notes.again": "حاول مرة أخرى",
+    "notes.lede": "من {source}",
+    "notes.applyAll": "طبّق الملاحظات",
+    "notes.applyOne": "طبّقها على هذا الفصل",
+    "notes.started": "يطبّق مساعدك الملاحظات الآن، وستراجع كل تعديل.",
+    "notes.whole": "الكتاب كله",
+    "notes.full": "الملاحظات كاملة",
+    "notes.kind.spelling": "إملاء",
+    "notes.kind.grammar": "نحو",
+    "notes.kind.style": "أسلوب",
+    "notes.kind.structure": "بنية",
+    "notes.kind.facts": "معلومات",
+    "notes.kind.other": "ملاحظة",
+    "notes.applyNote": "يستطيع مساعدك إجراء تعديلات الإملاء والنحو والأسلوب عنك، فصلًا بعد فصل. أما النقاط المتعلقة بالمعلومات وبنية الكتاب فالقرار فيها لك، فلا يلمسها. لا يتغيّر شيء حتى تحتفظ بكل تعديل.",
+    "notes.youDecide": "القرار لك",
   },
 };
 
@@ -948,7 +1056,12 @@ async function viewBook(bid) {
     main.append(ready);
   }
 
-  if (book.chapters.length) main.append(polishCard(bid, book));
+  if (book.chapters.length) {
+    const slot = el('div');
+    main.append(slot);
+    notesCard(bid, book).then(card => { if (card && slot.isConnected) slot.replaceWith(card); });
+    main.append(polishCard(bid, book));
+  }
 
   const actions = el('div', 'toolbar');
   actions.style.marginTop = '14px';
@@ -1035,6 +1148,152 @@ async function viewBook(bid) {
     main.append(d);
   }
   main.append(el('p', 'microcopy', t('lib.private')));
+}
+
+// ── Notes the agent already wrote about the book ─────────────────────────────
+async function foundNotes(book) {
+  // The dashboard looks through files the agent saved and its longer chat
+  // replies for ones about this book.
+  try {
+    const r = await fetch('../../api/documents/notes', { method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: book.title, words: book.words, chapters: book.chapters.map(c => c.title) }) });
+    if (!r.ok) return [];
+    const { notes } = await r.json();
+    return (notes || []).filter(n => !(book.notes_dismissed || []).includes(n.id));
+  } catch (_) { return []; }
+}
+
+function notesSource(n) {
+  return n.kind === 'chat' ? t('notes.inChat', { when: when(n.when) }) : t('notes.inFile', { name: n.name, when: when(n.when) });
+}
+
+async function notesCard(bid, book) {
+  const n = book.notes;
+  if (n) {
+    const card = el('section', 'card notes-card');
+    if (n.state === 'reading') {
+      card.append(el('h2', '', t('notes.reading')), el('p', '', t('notes.readingNote')));
+      clearTimeout(polishTimer);
+      polishTimer = setTimeout(() => { if (location.hash === '#/b/' + bid) route(); }, 6000);
+      return card;
+    }
+    if (n.state === 'failed') {
+      card.append(el('h2', '', t('notes.title')), el('p', 'status bad', polishProblem(n.error)));
+      card.append(button(t('notes.again'), '', async () => {
+        await api(`books/${bid}/notes/again`, { method: 'POST' }); route();
+      }));
+      return card;
+    }
+    card.append(el('h2', '', t('notes.title')),
+      el('p', '', n.points ? t('notes.summary', { points: num(n.points), chapters: num(n.chapters) }) : t('notes.none')));
+    const go = link(t('notes.open'), 'primary', `#/b/${bid}/notes`);
+    go.style.marginTop = '12px';
+    card.append(go);
+    return card;
+  }
+  const found = await foundNotes(book);
+  if (!found.length) return null;
+  const card = el('section', 'card notes-card');
+  card.append(el('h2', '', t('notes.foundTitle')), el('p', '', t('notes.foundLede')));
+  found.slice(0, 3).forEach(f => {
+    const box = el('div', 'note-found');
+    box.append(el('strong', '', notesSource(f)), el('small', '', t('ch.words', { n: num(f.words) })));
+    const quote = el('p', 'note-preview', f.text.replace(/\s+/g, ' ').slice(0, 220) + (f.text.length > 220 ? '…' : ''));
+    quote.dir = 'auto';
+    const bar = el('div', 'toolbar');
+    bar.style.margin = '10px 0 0';
+    const use = button(t('notes.use'), 'primary', async () => {
+      use.disabled = true;
+      try {
+        await api(`books/${bid}/notes`, { method: 'POST', json: { text: f.text, name: f.name, kind: f.kind, when: f.when, id: f.id } });
+        route();
+      } catch (e) { toast(errorText(e)); use.disabled = false; }
+    });
+    bar.append(use, button(t('notes.notThese'), 'quiet', async () => {
+      await api(`books/${bid}/notes/dismiss`, { method: 'POST', json: { id: f.id } }); route();
+    }));
+    box.append(quote, bar);
+    card.append(box);
+  });
+  return card;
+}
+
+async function viewNotes(bid) {
+  const [book, data] = await Promise.all([api('books/' + bid), api(`books/${bid}/notes`)]);
+  const notes = data.notes;
+  setBand(book.title, notes ? notesSource(notes) : '');
+  clear();
+  const bar = el('div', 'toolbar');
+  bar.append(link(t('book.backToBook'), 'quiet', '#/b/' + bid, 'back', true));
+  main.append(bar);
+  if (!notes || !(notes.items || []).length) {
+    main.append(el('section', 'card', notes && notes.state === 'reading' ? t('notes.reading') : t('notes.none')));
+    return;
+  }
+  const running = book.polish && book.polish.state === 'running';
+  const applyAll = button(t('notes.applyAll'), 'primary', () => startNotes(bid, null), 'pen');
+  applyAll.disabled = running;
+  const top = el('section', 'card');
+  top.append(el('p', '', t('notes.applyNote')));
+  const tb = el('div', 'toolbar');
+  tb.style.margin = '12px 0 0';
+  tb.append(applyAll);
+  top.append(tb);
+  if (running) top.append(el('p', 'microcopy', t('pol.already')));
+  main.append(top);
+
+  const groups = new Map([[null, []]]);
+  book.chapters.forEach(c => groups.set(c.id, []));
+  notes.items.forEach(it => {
+    const k = groups.has(it.chapter_id) ? it.chapter_id : null;
+    groups.get(k).push(it);
+  });
+  const titles = new Map(book.chapters.map((c, i) => [c.id, `${num(i + 1)}. ${c.title}`]));
+  for (const [cid, items] of groups) {
+    if (!items.length) continue;
+    const sec = el('section', 'note-group');
+    const head = el('div', 'toolbar');
+    head.style.margin = '0 0 8px';
+    const h = el('h2', 'section-title grow', cid ? titles.get(cid) : t('notes.whole'));
+    h.style.margin = '0';
+    head.append(h);
+    if (cid) {
+      const one = button(t('notes.applyOne'), 'quiet', () => startNotes(bid, [cid]));
+      one.disabled = running;
+      head.append(one);
+    }
+    sec.append(head);
+    const list = el('ul', 'list');
+    items.forEach(it => {
+      const li = el('li', 'note-item');
+      const tags = el('div', 'note-tags');
+      tags.append(el('span', 'pill', t('notes.kind.' + (it.kind || 'other'))));
+      if (it.kind === 'facts' || it.kind === 'structure') tags.append(el('span', 'pill rust', t('notes.youDecide')));
+      li.append(tags);
+      const p = el('p', '', it.point);
+      p.dir = 'auto';
+      li.append(p);
+      if (it.quote) { const q = el('q', '', it.quote); q.dir = 'auto'; li.append(q); }
+      list.append(li);
+    });
+    sec.append(list);
+    main.append(sec);
+  }
+  const full = el('details', 'removed');
+  full.append(el('summary', '', t('notes.full')));
+  const raw = el('div', 'reader', notes.text);
+  raw.dir = 'auto';
+  full.append(raw);
+  main.append(full);
+}
+
+async function startNotes(bid, chapters) {
+  try {
+    await api(`books/${bid}/polish`, { method: 'POST', json: { how: 'notes', chapters } });
+    toast(t('notes.started'));
+    location.hash = '#/b/' + bid;
+  } catch (e) { toast(e.key === 'running' ? t('pol.already') : errorText(e)); }
 }
 
 // ── The whole book on one page ───────────────────────────────────────────────
@@ -1496,6 +1755,7 @@ async function route() {
     if (h[0] === 'library') { sessionStorage.setItem('book-stay-library', '1'); await viewLibrary(); }
     else if (h[0] === 'b' && h[1] && h[2] === 'all') await viewWhole(h[1]);
     else if (h[0] === 'b' && h[1] && h[2] === 'review') await viewReview(h[1], h[3]);
+    else if (h[0] === 'b' && h[1] && h[2] === 'notes') await viewNotes(h[1]);
     else if (h[0] === 'b' && h[1] && h[2] === 'history') { if (h[3]) await viewHistoryPoint(h[1], h[3]); else await viewHistory(h[1]); }
     else if (h[0] === 'b' && h[1] && h[2] === 'c' && h[3]) {
       if (h[4] === 'versions') await viewVersions(h[1], h[3]);

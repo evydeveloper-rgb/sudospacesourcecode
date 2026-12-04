@@ -244,3 +244,18 @@ details.chapters summary { font-size: 1rem; margin-bottom: 8px; }
 .part .editor { min-height: 6em; }
 .pill-link { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: .72rem; font-weight: 700; text-decoration: none; background: var(--bk-blue-tint); color: var(--bk-blue-deep); }
 .part .chapter-title { font-size: 1.15rem; }
+
+/* The agent's notes */
+.notes-card { border-color: var(--bk-blue); }
+.notes-card h2 { font-family: var(--font-serif); font-size: 1.2rem; }
+.note-found { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--bk-line); border-radius: var(--radius); background: var(--bk-paper); }
+.note-found strong { display: block; font-size: .9rem; }
+.note-found small { color: var(--bk-ink-3); font-size: .74rem; }
+.note-preview { margin: 8px 0 0; font-family: var(--font-serif); color: var(--bk-ink-2); font-size: .92rem; line-height: 1.55; }
+.note-group { margin-top: 22px; }
+.note-item { padding: 12px 16px; }
+.note-item .pill { margin-bottom: 6px; }
+.note-item p { margin: 0; font-size: .92rem; overflow-wrap: anywhere; }
+.note-item q { display: block; margin-top: 6px; font-family: var(--font-serif); color: var(--bk-ink-3); font-size: .88rem; quotes: "\201C" "\201D"; }
+.note-tags { display: flex; gap: 6px; margin-bottom: 6px; }
+.note-item .note-tags .pill { margin: 0; }

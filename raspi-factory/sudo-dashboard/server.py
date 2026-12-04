@@ -3885,6 +3885,155 @@ def owner_apps():
     return sorted(out, key=lambda a: (not a["builtin"], -(a["created"] or 0)))
 
 
+# Notes the agent already wrote about the owner's book: a report saved as a
+# file, or (more often) a long reply in one of their chats. The Book app
+# offers them so what was already found is not lost (Dec 2026: a beta
+# tester's agent had written him an editing report the app knew nothing of).
+SESSION_GLOB_DIR = "/opt/sudo/openclaw/agents"
+NOTE_WORDS = re.compile(r"\b(chapter|chapters|grammar|spelling|punctuation|typo|typos|sentence|sentences|"
+                        r"paragraph|wording|tense|repetit\w*|edit\w*|proofread\w*|cap[ií]tulo\w*|gram[aá]tica|"
+                        r"ortograf[ií]a|frase\w*|p[aá]rrafo\w*)\b|الفصل|الإملاء|النحو|章|语法|错别字", re.I)
+_NOTE_CACHE: dict = {}
+
+
+def _chat_blocks(path: str) -> list:
+    """Long replies in one chat, as (when, text). Back-to-back replies (a
+    report sent in parts) count as one."""
+    try:
+        st = os.stat(path)
+    except OSError:
+        return []
+    key = (path, st.st_mtime, st.st_size)
+    if key in _NOTE_CACHE:
+        return _NOTE_CACHE[key]
+    blocks, cur, cur_at, first_user, last_user = [], [], 0, None, ""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            for line in fh:
+                if '"message"' not in line:
+                    continue
+                try:
+                    msg = (json.loads(line).get("message") or {})
+                except ValueError:
+                    continue
+                role = msg.get("role")
+                content = msg.get("content")
+                if isinstance(content, str):
+                    text = content
+                else:
+                    text = "\n".join(c.get("text", "") for c in (content or [])
+                                     if isinstance(c, dict) and c.get("type") == "text")
+                if role == "user":
+                    if first_user is None:
+                        first_user = text
+                    if cur:
+                        blocks.append((cur_at, "\n\n".join(cur), last_user))
+                        cur = []
+                    last_user = text[:4000]
+                elif role == "assistant" and len(text.split()) >= 60:
+                    cur.append(text.strip())
+                    cur_at = int((msg.get("timestamp") or 0) / 1000) or int(st.st_mtime)
+        if cur:
+            blocks.append((cur_at, "\n\n".join(cur), last_user))
+    except OSError:
+        return []
+    # The Book app's own polishing chats are not notes.
+    if first_user and first_user.startswith("The owner is editing their book in the Book app"):
+        blocks = []
+    blocks = [b for b in blocks if len(b[1].split()) >= 200]
+    _NOTE_CACHE[key] = blocks
+    return blocks
+
+
+CHAPTER_REF = re.compile(r"\b(?:ch\.?|chapter|cap[ií]tulo|cap\.)\s*\d+|الفصل\s*\S+|第\s*\d+\s*章", re.I)
+
+
+def _note_score(text: str, title: str, chapters: list, context: str = "") -> tuple:
+    """(how clearly it is about this book, how much it reads like editing
+    notes, how many chapters it points to by number, chapter titles named)."""
+    low = text.lower()
+    rel = 0
+    if title and len(title) >= 4 and (title.lower() in low or title.lower() in context.lower()):
+        rel += 4
+    hits = sum(1 for c in chapters if len(c) >= 6 and c.lower() in low)
+    rel += min(hits, 6) * 2
+    return rel, min(len(NOTE_WORDS.findall(text)), 8), len(CHAPTER_REF.findall(text)), hits
+
+
+def book_notes(title: str, chapters: list, book_words: int = 0) -> list:
+    found = []
+    # Files the agent saved (the book itself is too long to be notes about it).
+    for root, depth in DOC_DIRS:
+        base = root.rstrip("/").count("/")
+        for dirpath, dirnames, filenames in os.walk(root):
+            if dirpath.count("/") - base >= depth:
+                dirnames[:] = []
+            dirnames[:] = [d for d in dirnames if d not in DOC_SKIP_DIRS and not d.startswith(".")]
+            for name in filenames:
+                if not name.lower().endswith(DOC_EXTS):
+                    continue
+                if dirpath == WORKSPACE and name.endswith(".md") and name[:-3].isupper():
+                    continue
+                path = os.path.join(dirpath, name)
+                try:
+                    st = os.stat(path)
+                except OSError:
+                    continue
+                if st.st_size > 5_000_000:
+                    continue
+                text = doc_text(path)
+                n = len(text.split())
+                if not 150 <= n <= 40_000:
+                    continue
+                rel, kw, refs, hits = _note_score(text, title, chapters)
+                # The book itself (or another copy of it) is not notes about it.
+                if (book_words and n >= 0.6 * book_words) or (chapters and hits >= max(3, len(chapters) // 2) and n >= 3000):
+                    continue
+                score = rel + kw
+                if rel >= 2 and score >= 6:
+                    found.append({"kind": "file", "name": re.sub(r"---[0-9a-f-]{8,}(?=\.[A-Za-z0-9]+$)", "", name),
+                                  "when": int(st.st_mtime), "words": n, "text": text, "score": score,
+                                  "key": path})
+    # Long replies in the owner's chats, newest chats first.
+    try:
+        agents = os.listdir(SESSION_GLOB_DIR)
+    except OSError:
+        agents = []
+    paths = []
+    for a in agents:
+        d = os.path.join(SESSION_GLOB_DIR, a, "sessions")
+        try:
+            paths += [os.path.join(d, f) for f in os.listdir(d) if f.endswith(".jsonl") and ".trajectory" not in f]
+        except OSError:
+            continue
+    paths = sorted(paths, key=lambda p: -os.path.getmtime(p))[:80]
+    for path in paths:
+        for i, (when, text, asked) in enumerate(_chat_blocks(path)):
+            rel, kw, refs, _ = _note_score(text, title, chapters, asked)
+            score = rel + kw
+            if (rel >= 2 and score >= 6) or (kw >= 6 and refs >= 2):
+                found.append({"kind": "chat", "name": "", "when": when, "words": len(text.split()),
+                              "text": text, "score": score, "key": f"{path}#{i}"})
+    found.sort(key=lambda f: (-f["score"], -f["when"]))
+    out = []
+    for f in found[:5]:
+        f["id"] = hashlib.sha256(f.pop("key").encode()).hexdigest()[:20]
+        out.append(f)
+    return out
+
+
+NOTES_ASK = (
+    "Earlier you wrote the notes below about the owner's book. The owner now wants to work through "
+    "them in the Book app. Turn them into a list of the concrete points, each one thing to change. "
+    "For each point give: \"chapter\": the chapter it is about, copied exactly from the list of "
+    "chapter titles below, or \"\" if it is about the whole book; \"quote\": a short phrase from the "
+    "book it refers to, copied exactly, or \"\"; \"point\": what to change, in one or two sentences, "
+    "in the language of the notes; \"kind\": one of spelling, grammar, style, structure, facts, other. "
+    "Leave out praise and general remarks that ask for no change. Do not use any tools.\n"
+    "Reply with only a JSON array, between a line <<<BEGIN>>> and a line <<<END>>>.\n\n"
+)
+
+
 POLISH_ASK = {
     "light": "Correct only spelling, grammar and punctuation. Change nothing else.",
     "smooth": ("Polish it: correct mistakes, untangle awkward or repetitive sentences and tighten "
@@ -3893,13 +4042,19 @@ POLISH_ASK = {
 
 
 def polish_prompt(text: str, how, note: str) -> str:
-    ask = POLISH_ASK.get(how) or f"The author asks: {note}"
+    if how == "notes":
+        ask = ("Apply these points from the notes you wrote earlier, only where they concern this passage, "
+               "and change nothing else:\n" + note)
+    else:
+        ask = POLISH_ASK.get(how) or f"The author asks: {note}"
     return (
         "The owner is editing their book in the Book app and asked for help with this passage.\n"
         f"{ask}\n"
         "Keep the meaning, the facts, the names and the order of events. Do not add anything new, "
         "no headings, notes or comments. Keep every paragraph break. Write in the passage's own "
-        "language. Do not use any tools and do not save anything to memory: this is only an edit.\n"
+        "language. It is plain text: add no Markdown, HTML or other formatting marks; where a point asks "
+        "for italics or bold, only remove stray marks such as asterisks. Do not use any tools and do not "
+        "save anything to memory: this is only an edit.\n"
         "Reply with the edited passage only, between a line <<<BEGIN>>> and a line <<<END>>>.\n\n"
         f"<<<PASSAGE>>>\n{text}\n<<<END PASSAGE>>>"
     )
@@ -6166,7 +6321,7 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
                 self.send_json({"error": "no-agent"}, code=409)
                 return True
             try:
-                reply = agent_chat(polish_prompt(text, body.get("how"), str(body.get("note") or "")[:1200]),
+                reply = agent_chat(polish_prompt(text, body.get("how"), str(body.get("note") or "")[:8000]),
                                    "book-polish-" + (re.sub(r"[^a-z0-9-]", "", str(body.get("session") or ""))[:40]
                                                      or str(int(time.time() * 1000))), timeout=900)
             except SpendGuardError as exc:
@@ -6180,6 +6335,66 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
                 self.send_json({"error": "The agent's answer did not look like the passage."}, code=502)
                 return True
             self.send_json({"text": got})
+            return True
+
+        if path == "/api/documents/notes" and self.command == "POST":
+            try:
+                body = self.read_body_json()
+            except (ValueError, json.JSONDecodeError):
+                body = {}
+            title = str(body.get("title") or "")[:200]
+            chapters = [str(c)[:200] for c in (body.get("chapters") or [])][:300]
+            try:
+                words = int(body.get("words") or 0)
+            except (TypeError, ValueError):
+                words = 0
+            self.send_json({"notes": book_notes(title, chapters, words)})
+            return True
+
+        # The Book app: turn notes the agent wrote earlier into a list of points.
+        if path == "/api/apps/notes" and self.command == "POST":
+            if self.client_address[0] not in ("127.0.0.1", "::1") or self.via_tunnel() \
+               or self.headers.get("X-Sudo-App") != "book":
+                self.send_json({"error": "forbidden"}, code=403)
+                return True
+            try:
+                body = self.read_body_json()
+            except (ValueError, json.JSONDecodeError):
+                body = {}
+            report = str(body.get("report") or "")[:80_000]
+            chapters = [str(c)[:200] for c in (body.get("chapters") or [])][:300]
+            if not report.strip():
+                self.send_json({"error": "report"}, code=400)
+                return True
+            if not agent_brain(read_json_file(CONFIG)):
+                self.send_json({"error": "no-agent"}, code=409)
+                return True
+            prompt = (NOTES_ASK + "Chapter titles:\n" + "\n".join(f"- {c}" for c in chapters)
+                      + "\n\n<<<NOTES>>>\n" + report + "\n<<<END NOTES>>>")
+            try:
+                reply = agent_chat(prompt, f"book-notes-{int(time.time() * 1000)}", timeout=900)
+            except SpendGuardError as exc:
+                self.send_json({"error": f"credit: {exc}"}, code=402)
+                return True
+            except Exception as exc:  # noqa: BLE001
+                self.send_json({"error": str(exc)[:300]}, code=502)
+                return True
+            m = re.search(r"<<<BEGIN>>>\s*(.*?)\s*<<<END>>>", reply or "", re.S) or re.search(r"(\[.*\])", reply or "", re.S)
+            try:
+                items = json.loads(m.group(1)) if m else None
+            except ValueError:
+                items = None
+            if not isinstance(items, list):
+                self.send_json({"error": "The agent's answer was not a list of points."}, code=502)
+                return True
+            clean = []
+            for it in items[:400]:
+                if not isinstance(it, dict) or not str(it.get("point") or "").strip():
+                    continue
+                clean.append({"chapter": str(it.get("chapter") or "")[:200], "quote": str(it.get("quote") or "")[:300],
+                              "point": str(it.get("point"))[:1000],
+                              "kind": it.get("kind") if it.get("kind") in ("spelling", "grammar", "style", "structure", "facts") else "other"})
+            self.send_json({"items": clean})
             return True
 
         if path == "/api/apps/mine" and self.command == "GET":

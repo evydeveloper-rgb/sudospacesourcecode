@@ -965,6 +965,10 @@ tools_md += [
     "of working through a whole book in chat, which is slow and fills the conversation; do not "
     "build another one. If they want it to work differently, change that app "
     "(/opt/sudo/apps/book/, then `sudo-app.sh restart book`).",
+    f"- When you write {owner} notes or a report on their book, also save it as a file in "
+    "/opt/sudo/agent-workspace/drafts/ (\"<book title> - notes.md\"), naming the chapter and quoting "
+    "the exact words for each point. The Book app finds notes there and in your chats, shows each "
+    f"point by chapter and can apply them for {owner} to review.",
     "- Read the book through the app, which lists chapters in order: "
     "`curl -s http://127.0.0.1/apps/book/api/books` (books), `.../api/books/<book>` (chapters), "
     "`.../api/books/<book>/chapters/<chapter>` (its current text and its versions). "

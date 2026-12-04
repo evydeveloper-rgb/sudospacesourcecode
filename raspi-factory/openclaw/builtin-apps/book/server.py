@@ -14,6 +14,7 @@ read the book too:
   books/<book>/chapters/<ch>/suggestion.json  the agent's polish, waiting for review
   books/<book>/checkpoints.json               the whole book at moments worth going back to
   books/<book>/polish.json                    the polishing run, if one is going
+  books/<book>/notes.json                     notes the agent wrote earlier, as points
 
 Polishing goes chapter by chapter through the dashboard (/api/apps/polish,
 which hands each passage to the owner's agent). What comes back is only a
@@ -49,7 +50,7 @@ BOOKS = os.path.join(DATA, "books")
 SESSION_GAP = 20 * 60          # a pause this long starts a new version
 DASHBOARD = os.environ.get("SUDO_DASHBOARD", "http://127.0.0.1")
 CHUNK_WORDS = 1500             # one passage per agent turn; long replies drift
-POLISH_HOW = ("light", "smooth", "custom")
+POLISH_HOW = ("light", "smooth", "custom", "notes")
 MAX_UPLOAD = 24 * 1024 * 1024
 LOCK = threading.RLock()
 
@@ -490,7 +491,8 @@ def run_polish(bid: str) -> None:
                 out.append(piece)
                 continue
             try:
-                got = norm_text(ask_agent(piece, job["how"], job.get("note", ""),
+                note = (job.get("notes") or {}).get(cid, "") if job["how"] == "notes" else job.get("note", "")
+                got = norm_text(ask_agent(piece, job["how"], note,
                                           f"{job['id']}-{cid}")).strip("\n")
             except RuntimeError as err:
                 reason = str(err)[:300]
@@ -529,6 +531,12 @@ def start_runner(bid: str) -> None:
 
 def resume_runs() -> None:
     try:
+        for bid in os.listdir(BOOKS):
+            if ID_RE.match(bid) and (read_json(os.path.join(BOOKS, bid, "notes.json")) or {}).get("state") == "reading":
+                threading.Thread(target=read_notes, args=(bid,), daemon=True).start()
+    except OSError:
+        pass
+    try:
         names = os.listdir(BOOKS)
     except OSError:
         return
@@ -544,6 +552,100 @@ def polish_status(bid: str):
     out = {k: job.get(k) for k in ("id", "state", "how", "note", "started", "finished", "current", "stop_reason")}
     out.update(total=len(job["chapters"]), done=len(job["done"]), failed=len(job["failed"]))
     return out
+
+
+# ── Notes the agent already wrote about the book ─────────────────────────────
+
+def notes_path(bid: str) -> str:
+    return os.path.join(book_dir(bid), "notes.json")
+
+
+def ask_dashboard(path: str, body: dict, timeout: int = 960) -> dict:
+    req = urllib.request.Request(DASHBOARD + path, data=json.dumps(body).encode(), method="POST",
+                                 headers={"Content-Type": "application/json", "X-Sudo-App": "book"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.loads(r.read().decode() or "{}")
+    except urllib.error.HTTPError as err:
+        try:
+            data = json.loads(err.read().decode() or "{}")
+        except ValueError:
+            data = {}
+        raise RuntimeError(data.get("error") or f"http {err.code}")
+    except (urllib.error.URLError, OSError) as err:
+        raise RuntimeError(f"agent unreachable: {err}")
+
+
+def match_chapter(title: str, chapters: list):
+    """The book's chapter a point names: exact, then without punctuation, then
+    by its number or a title contained in the other."""
+    if not title:
+        return None
+    k = key(title)
+    for cid, t in chapters:
+        if t == title or key(t) == k:
+            return cid
+    for cid, t in chapters:
+        kt = key(t)
+        if kt and k and (kt in k or k in kt):
+            return cid
+    m = re.search(r"\d+", title)
+    if m:
+        for cid, t in chapters:
+            n = re.search(r"\d+", t)
+            if n and n.group(0) == m.group(0):
+                return cid
+    return None
+
+
+def read_notes(bid: str) -> None:
+    """Has the agent turn its earlier notes into points (in the background)."""
+    with LOCK:
+        notes = read_json(notes_path(bid)) or {}
+        book = load_book(bid)
+        chapters = []
+        for cid in book["chapters"]:
+            try:
+                chapters.append((cid, load_chapter(bid, cid).get("title", "")))
+            except Bad:
+                continue
+    try:
+        out = ask_dashboard("/api/apps/notes", {"report": notes.get("text", ""), "chapters": [t for _, t in chapters]})
+        items = []
+        for it in out.get("items") or []:
+            it["chapter_id"] = match_chapter(it.get("chapter", ""), chapters)
+            items.append(it)
+        state, error = "ready", ""
+    except RuntimeError as err:
+        items, state, error = [], "failed", str(err)[:300]
+    with LOCK:
+        notes = read_json(notes_path(bid)) or notes
+        notes.update(items=items, state=state, error=error, read=now())
+        write_json(notes_path(bid), notes)
+
+
+def notes_summary(bid: str):
+    notes = read_json(notes_path(bid))
+    if not notes:
+        return None
+    items = notes.get("items") or []
+    return {"state": notes.get("state"), "error": notes.get("error", ""), "points": len(items),
+            "chapters": len({i.get("chapter_id") for i in items if i.get("chapter_id")}),
+            "name": notes.get("name", ""), "kind": notes.get("kind", ""), "when": notes.get("when", 0)}
+
+
+def notes_for(notes: dict, cid: str) -> str:
+    """The points for one chapter, plus those about the whole book."""
+    lines = []
+    for it in notes.get("items") or []:
+        # Which version of a fact is true, or how the book is built, is the
+        # author's call: those points are shown, never applied.
+        if it.get("kind") in ("facts", "structure"):
+            continue
+        if it.get("chapter_id") in (cid, None):
+            q = f' (about: "{it["quote"]}")' if it.get("quote") else ""
+            lines.append(f"- {it['point']}{q}")
+    return "\n".join(lines)[:7000]
 
 
 # ── Books the owner already sent their agent ─────────────────────────────────
@@ -955,6 +1057,8 @@ class Handler(BaseHTTPRequestHandler):
                 s["suggestions"] = len([c for c in book["chapters"] if os.path.exists(suggestion_path(bid, c))])
                 s["polish"] = polish_status(bid)
                 s["checkpoints"] = len(load_checkpoints(bid))
+                s["notes"] = notes_summary(bid)
+                s["notes_dismissed"] = book.get("notes_dismissed", [])
                 return self.json(s)
             if m in ("PATCH", "POST"):
                 body = self.body_json()
@@ -977,6 +1081,35 @@ class Handler(BaseHTTPRequestHandler):
                             "version": last["n"] if last else None,
                             "suggestion": os.path.exists(suggestion_path(bid, cid))})
             return self.json({"title": book["title"], "chapters": out})
+        if p == ["notes"] and m == "GET":
+            notes = read_json(notes_path(bid))
+            return self.json({"notes": notes, "dismissed": load_book(bid).get("notes_dismissed", [])})
+        if p == ["notes"] and m == "POST":
+            body = self.body_json()
+            text = str(body.get("text") or "").strip()[:80_000]
+            if not text:
+                raise Bad(400, "text")
+            notes = {"text": text, "name": clean_title(body.get("name"))[:120], "kind": body.get("kind") or "",
+                     "when": int(body.get("when") or 0), "source": str(body.get("id") or "")[:40],
+                     "state": "reading", "items": [], "created": now()}
+            write_json(notes_path(bid), notes)
+            threading.Thread(target=read_notes, args=(bid,), daemon=True).start()
+            return self.json({"notes": notes_summary(bid)})
+        if p == ["notes", "again"] and m == "POST":
+            notes = read_json(notes_path(bid))
+            if not notes:
+                raise Bad(404, "no notes")
+            notes.update(state="reading", error="")
+            write_json(notes_path(bid), notes)
+            threading.Thread(target=read_notes, args=(bid,), daemon=True).start()
+            return self.json({"notes": notes_summary(bid)})
+        if p == ["notes", "dismiss"] and m == "POST":
+            book = load_book(bid)
+            nid = str(self.body_json().get("id") or "")[:40]
+            if nid and nid not in book.setdefault("notes_dismissed", []):
+                book["notes_dismissed"].append(nid)
+                save_book(book)
+            return self.json({"ok": True})
         if p == ["polish"] and m == "GET":
             return self.json({"polish": polish_status(bid)})
         if p == ["polish"] and m == "POST":
@@ -988,6 +1121,11 @@ class Handler(BaseHTTPRequestHandler):
             book = load_book(bid)
             want = body.get("chapters")
             chapters = [c for c in book["chapters"] if not want or c in want]
+            per_chapter = {}
+            if how == "notes":
+                notes = read_json(notes_path(bid)) or {}
+                per_chapter = {c: notes_for(notes, c) for c in chapters}
+                chapters = [c for c in chapters if per_chapter[c]]
             if not chapters:
                 raise Bad(400, "no chapters")
             job = read_json(polish_path(bid))
@@ -995,7 +1133,7 @@ class Handler(BaseHTTPRequestHandler):
                 raise Bad(409, "running")
             checkpoint(bid, "polish")
             job = {"id": new_id(), "state": "running", "how": how, "note": note, "chapters": chapters,
-                   "done": [], "failed": {}, "started": now()}
+                   "notes": per_chapter, "done": [], "failed": {}, "started": now()}
             write_json(polish_path(bid), job)
             start_runner(bid)
             return self.json({"polish": polish_status(bid)})
