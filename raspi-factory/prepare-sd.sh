@@ -206,6 +206,8 @@ copy_factory_files() {
     cp "$OPENCLAW_SRC/openclaw.base.json" "$OPENCLAW_SRC/models.json" "$boot/openclaw/"
     cp -r "$OPENCLAW_SRC/workspace" "$boot/openclaw/"
     cp -r "$OPENCLAW_SRC/plugins" "$boot/openclaw/"
+    # The apps every Sudo comes with (Book); install-factory.sh installs them.
+    [ -d "$OPENCLAW_SRC/builtin-apps" ] && cp -r "$OPENCLAW_SRC/builtin-apps" "$boot/openclaw/"
     # The version this card carries. Without it the device reports 0.0.0 and
     # its first automatic update treats any release as newer.
     cp "$SCRIPT_DIR/VERSION" "$boot/sudo-version"

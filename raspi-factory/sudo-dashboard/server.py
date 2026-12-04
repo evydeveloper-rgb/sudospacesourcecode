@@ -3877,9 +3877,11 @@ def owner_apps():
             port = 0
         if 9100 <= port <= 9199:
             out.append({"slug": slug, "name": str(meta.get("name") or slug)[:60],
-                        "icon": str(meta.get("icon") or "")[:4], "port": port,
+                        "icon": str(meta.get("icon") or "")[:8], "port": port,
+                        "builtin": meta.get("builtin") is True,
                         "created": meta.get("created") or 0, "url": f"/apps/{slug}/"})
-    return sorted(out, key=lambda a: -(a["created"] or 0))
+    # The ones every Sudo comes with first, then the owner's own, newest first.
+    return sorted(out, key=lambda a: (not a["builtin"], -(a["created"] or 0)))
 
 
 def owner_app(slug):
@@ -6013,7 +6015,8 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
             return True
 
         if path == "/api/apps/mine" and self.command == "GET":
-            self.send_json({"apps": [{k: a[k] for k in ("slug", "name", "icon", "url")} for a in owner_apps()]})
+            self.send_json({"apps": [{k: a[k] for k in ("slug", "name", "icon", "url", "builtin")}
+                                     for a in owner_apps()]})
             return True
 
         # Move an app to the Apps page's archive, or bring it back.

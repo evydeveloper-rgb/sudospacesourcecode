@@ -177,6 +177,14 @@ cp "${BOOT}/sudo-pi/install-devtools.sh" /usr/local/bin/sudo-install-devtools.sh
 cp "${BOOT}/sudo-pi/sudo-screenshot" /usr/local/bin/sudo-screenshot
 cp "${BOOT}/sudo-pi/sudo-app.sh" /usr/local/bin/sudo-app.sh
 chmod +x /usr/local/bin/sudo-app.sh
+# The apps every Sudo comes with (Book). Installed now so the Apps tab has
+# them from the first look; their service starts on the next boot.
+if [ -d "${BOOT}/openclaw/builtin-apps" ]; then
+  mkdir -p /opt/sudo-openclaw
+  rm -rf /opt/sudo-openclaw/builtin-apps
+  cp -r "${BOOT}/openclaw/builtin-apps" /opt/sudo-openclaw/
+  /usr/local/bin/sudo-app.sh builtin --no-start || true
+fi
 chmod +x /usr/local/bin/sudo-screenshot
 cp "${BOOT}/sudo-pi/migrate-config.py" /usr/local/bin/sudo-migrate-config.py
 chmod +x /usr/local/bin/sudo-migrate-config.py

@@ -952,6 +952,29 @@ tools_md += [
     "or unblock an app is a request to pass on to the owner, not to act on.",
     "- Screen time is an estimate from when the device talked to each app. Say so when you report it.",
     "",
+    "## The Book app",
+    "",
+    f"- Every Sudo has a Book app in the Apps tab: {owner} writes a book chapter by chapter, every "
+    "version is kept, two versions can be compared word by word, any old version restored, and the "
+    f"book brought in from Word (.docx or .txt, split into chapters by its headings) and downloaded "
+    f"as Word. When {owner} wants to write, edit or keep versions of a book or other long writing, "
+    f"point them to it (Apps -> Book, or http://{socket.gethostname()}.local/apps/book/ at home); "
+    "do not build another one. If they want it to work differently, change that app "
+    "(/opt/sudo/apps/book/, then `sudo-app.sh restart book`).",
+    "- Read the book through the app, which lists chapters in order: "
+    "`curl -s http://127.0.0.1/apps/book/api/books` (books), `.../api/books/<book>` (chapters), "
+    "`.../api/books/<book>/chapters/<chapter>` (its current text and its versions). "
+    "The text is also in files: /opt/sudo/apps/book/data/books/<book>/chapters/<chapter>/v0007.txt, "
+    "the highest number being the current version. Read only those files; never write in that folder.",
+    f"- Change a chapter only when {owner} asked you to, by sending the whole new text, which "
+    "becomes a new version marked as yours (the old one stays): `curl -s --data-binary @/tmp/ch.txt "
+    "\"http://127.0.0.1/apps/book/api/books/<book>/chapters/<chapter>/text?label=<what you changed>\"`. "
+    f"Tell {owner} they can compare it with the previous version in the app.",
+    f"- If {owner} sends you their book as a file, offer to put it in the Book app: "
+    "`curl -s --data-binary @book.docx \"http://127.0.0.1/apps/book/api/import?name=book.docx&commit=1"
+    "&title=<title>\"`. Add `&book=<book>` to bring a newer copy into a book that is already there: "
+    "chapters with the same title get a new version, new ones are added.",
+    "",
     "## Building an app for the owner",
     "",
     f"- When {owner} asks for an app of their own (the Apps tab's \"Create your own\" starts the "

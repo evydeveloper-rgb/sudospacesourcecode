@@ -20,11 +20,19 @@
 #   sudo-app.sh logs <slug>
 #   sudo-app.sh list
 #   sudo-app.sh remove <slug>                stop it and move the folder to /opt/sudo/apps/.removed/
+#   sudo-app.sh builtin [--no-start]         install or update the apps every Sudo comes with
+#
+# Built-in apps (Book, Dec 2026) ship in /opt/sudo-openclaw/builtin-apps/ and
+# are installed here like any other app, data kept across updates. Their
+# code is only refreshed while it is still exactly what was shipped: if the
+# agent changed one for the owner, the change stays. Removing one keeps it
+# removed (.skip-<slug>) until a setup reset.
 set -uo pipefail
 APPS=/opt/sudo/apps
 USERNAME=sudoapps
 PORT_FIRST=9100
 PORT_LAST=9199
+BUILTIN_SRC="${SUDO_BUILTIN_APPS:-/opt/sudo-openclaw/builtin-apps}"
 
 die() { echo "error: $*" >&2; exit 1; }
 valid_slug() { [[ "$1" =~ ^[a-z0-9][a-z0-9-]{1,29}$ ]] || die "the app name in the address must be 2-30 lowercase letters, numbers or hyphens"; }
@@ -44,6 +52,36 @@ free_port() {
     echo "$p"; return
   done
   die "no free port left for apps"
+}
+
+# A short fingerprint of an app's code (not its data or app.json).
+code_hash() {
+  ( cd "$1" && find . -type f ! -name app.json ! -path './data/*' ! -path '*/__pycache__/*' -print0       | sort -z | xargs -0 -r sha256sum ) | sha256sum | cut -c1-16
+}
+
+copy_code() {   # $1 = source dir, $2 = destination dir
+  tar -C "$1" --exclude=./data --exclude=./app.json --exclude='__pycache__' -cf - . | tar -C "$2" --no-same-owner -xf -
+  chmod -R a+rX "$2"
+}
+
+# Write app.json from the shipped one, keeping this device's port and date.
+builtin_meta() {   # $1 = source app.json, $2 = dest app.json, $3 = port, $4 = hash
+  python3 - "$@" <<'PY'
+import json, os, sys, time
+src, dst, port, h = sys.argv[1:5]
+meta = json.load(open(src, encoding="utf-8"))
+old = {}
+if os.path.exists(dst):
+    try:
+        old = json.load(open(dst, encoding="utf-8"))
+    except ValueError:
+        old = {}
+meta.update(port=int(port), builtin=True, builtin_hash=h, created=old.get("created") or int(time.time()))
+meta.setdefault("start", "/usr/bin/python3 server.py")
+tmp = dst + ".tmp"
+json.dump(meta, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+os.replace(tmp, dst)
+PY
 }
 
 write_unit() {
@@ -138,12 +176,50 @@ EOF
       s="$(basename "$(dirname "$f")")"
       printf '%s\t%s\t%s\n' "$s" "$(meta "$s" name)" "$(systemctl is-active "sudo-app-$s.service" 2>/dev/null)"
     done ;;
+  builtin)
+    nostart=""; [ "${2:-}" = "--no-start" ] && nostart=1
+    [ -d "$BUILTIN_SRC" ] || { echo "no built-in apps at $BUILTIN_SRC"; exit 0; }
+    ensure_user
+    rc=0
+    for src in "$BUILTIN_SRC"/*/; do
+      src="${src%/}"; s="$(basename "$src")"
+      [ -f "$src/app.json" ] || continue
+      [[ "$s" =~ ^[a-z0-9][a-z0-9-]{1,29}$ ]] || continue
+      if [ -e "$APPS/.skip-$s" ]; then echo "$s: removed by the owner, left out"; continue; fi
+      dst="$APPS/$s"; ship="$(code_hash "$src")"; changed=""
+      if [ -f "$dst/app.json" ]; then
+        if [ "$(meta "$s" builtin)" != "True" ]; then
+          echo "$s: the owner already has an app of that name, left alone"; continue
+        fi
+        have="$(meta "$s" builtin_hash)"; cur="$(code_hash "$dst")"
+        if [ "$cur" != "$have" ]; then
+          echo "$s: changed on this device, keeping that version"
+        elif [ "$ship" != "$have" ]; then
+          copy_code "$src" "$dst"; builtin_meta "$src/app.json" "$dst/app.json" "$(meta "$s" port)" "$ship"
+          echo "$s: updated"; changed=1
+        fi
+      else
+        port="$(free_port)"
+        mkdir -p "$dst/data"
+        copy_code "$src" "$dst"
+        builtin_meta "$src/app.json" "$dst/app.json" "$port" "$ship"
+        echo "$s: installed on port $port"; changed=1
+      fi
+      mkdir -p "$dst/data"; chown -R "$USERNAME:$USERNAME" "$dst/data"; chmod 750 "$dst/data"
+      if [ -n "$nostart" ]; then
+        write_unit "$s"; systemctl daemon-reload 2>/dev/null; systemctl enable "sudo-app-$s.service" >/dev/null 2>&1 || true
+      elif [ -n "$changed" ] || ! systemctl is-active --quiet "sudo-app-$s.service"; then
+        "$0" start "$s" >/dev/null || { echo "$s: did not start"; rc=1; }
+      fi
+    done
+    exit $rc ;;
   remove)
     valid_slug "$slug"; [ -d "$APPS/$slug" ] || die "no app called $slug"
+    [ "$(meta "$slug" builtin)" = "True" ] && touch "$APPS/.skip-$slug"
     systemctl disable --now "sudo-app-$slug.service" 2>/dev/null
     rm -f "/etc/systemd/system/sudo-app-$slug.service"; systemctl daemon-reload
     mkdir -p "$APPS/.removed"; mv "$APPS/$slug" "$APPS/.removed/$slug-$(date +%s)"
     echo "removed $slug (its folder and data are kept in $APPS/.removed/)" ;;
   *)
-    sed -n '2,24p' "$0"; exit 2 ;;
+    sed -n '2,31p' "$0"; exit 2 ;;
 esac

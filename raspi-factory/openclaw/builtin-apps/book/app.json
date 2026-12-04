@@ -1,0 +1,7 @@
+{
+ "slug": "book",
+ "name": "Book",
+ "icon": "book",
+ "builtin": true,
+ "start": "/usr/bin/python3 server.py"
+}

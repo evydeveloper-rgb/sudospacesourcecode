@@ -20,6 +20,14 @@ if [ ! -f "$SUDO_CONFIG" ]; then
   exit 0
 fi
 
+# The apps every Sudo comes with (Book). Here, not in configure-openclaw.sh,
+# because a device with no key yet stops further down and the app does not
+# need the agent. Installs once, then only updates while the code is still
+# what was shipped; the owner's writing in its data/ folder is never touched.
+if [ -x /usr/local/bin/sudo-app.sh ]; then
+  /usr/local/bin/sudo-app.sh builtin || echo "built-in apps reported an issue"
+fi
+
 python3 << 'PY'
 import json, os, pathlib
 

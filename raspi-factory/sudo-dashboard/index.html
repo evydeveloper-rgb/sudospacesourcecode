@@ -8208,6 +8208,11 @@
       });
     }
 
+    const BUILTIN_APPS = {
+      book: { name: 'apps.book', desc: 'apps.bookTile',
+              icon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v15H6.5A2.5 2.5 0 0 0 4 20.5 2.5 2.5 0 0 0 6.5 23H19v-5"/><path d="M8 7h7M8 11h5"/></svg>' },
+    };
+
     // Apps the agent built for the owner (sudo-app.sh), served at /apps/<slug>/.
     // Shown before "Create your own" so what they asked for is easy to find again.
     async function loadMyApps() {
@@ -8219,12 +8224,17 @@
       apps.forEach(app => {
         const cell = hEl('div', 'app-cell my-app-cell');
         const tile = document.createElement('a');
-        tile.className = 'mini-app mine';
+        tile.className = 'mini-app mine' + (app.builtin ? ' builtin-' + app.slug : '');
         tile.href = app.url;
         tile.target = '_blank';
         tile.rel = 'noopener';
-        tile.append(hEl('div', 'mini-icon', app.icon || '▦'), hEl('span', 'ready-tag', t('apps.mineTag')),
-                    hEl('h2', '', app.name), hEl('p', '', t('apps.mineOpen')));
+        // The apps every Sudo comes with read like the other ready apps,
+        // in the owner's language, with a drawn icon.
+        const known = app.builtin && BUILTIN_APPS[app.slug];
+        const icon = hEl('div', 'mini-icon', known ? '' : (app.icon || '▦'));
+        if (known) icon.innerHTML = known.icon;   // fixed markup from this file, not from the app
+        tile.append(icon, hEl('span', 'ready-tag', known ? t('apps.ready') : t('apps.mineTag')),
+                    hEl('h2', '', known ? t(known.name) : app.name), hEl('p', '', known ? t(known.desc) : t('apps.mineOpen')));
         cell.append(tile);
         anchor.parentNode.insertBefore(cell, anchor);
       });
