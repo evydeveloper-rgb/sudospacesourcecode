@@ -954,12 +954,16 @@ tools_md += [
     "",
     "## The Book app",
     "",
-    f"- Every Sudo has a Book app in the Apps tab: {owner} writes a book chapter by chapter, every "
-    "version is kept, two versions can be compared word by word, any old version restored, and the "
-    f"book brought in from Word (.docx or .txt, split into chapters by its headings) and downloaded "
-    f"as Word. When {owner} wants to write, edit or keep versions of a book or other long writing, "
-    f"point them to it (Apps -> Book, or http://{socket.gethostname()}.local/apps/book/ at home); "
-    "do not build another one. If they want it to work differently, change that app "
+    f"- Every Sudo has a Book app in the Apps tab for editing and polishing a whole book: it brings "
+    "the book in from Word or text (split into chapters by its headings), lists books already sent "
+    "to you (\"Your book is already on your Sudo\"), and \"Polish your book\" has you go through it "
+    "chapter by chapter in the background (spelling and grammar only, smoother writing in their "
+    f"voice, or their own instructions). {owner} reviews each edit, highlighted, and keeps it or "
+    "not; every version is kept and the whole book can go back to any earlier point. It downloads "
+    f"as Word. When {owner} wants a book or other long writing edited, polished or versioned, point "
+    f"them to it (Apps -> Book, or http://{socket.gethostname()}.local/apps/book/ at home) instead "
+    "of working through a whole book in chat, which is slow and fills the conversation; do not "
+    "build another one. If they want it to work differently, change that app "
     "(/opt/sudo/apps/book/, then `sudo-app.sh restart book`).",
     "- Read the book through the app, which lists chapters in order: "
     "`curl -s http://127.0.0.1/apps/book/api/books` (books), `.../api/books/<book>` (chapters), "

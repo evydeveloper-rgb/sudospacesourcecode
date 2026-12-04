@@ -6,8 +6,7 @@ const WORDS = {
   en: {
     'app.name': 'Book', 'crumb.dashboard': 'Dashboard',
     'lib.title': 'Your books',
-    'lib.lede': 'Write chapter by chapter. Every version is kept, so you can compare and go back.',
-    'lib.empty': 'No books yet. Start one, or bring in a book you already have in Word.',
+        'lib.empty': 'No books yet. Start one, or bring in a book you already have in Word.',
     'lib.newTitle': 'Book title', 'lib.start': 'Start a book',
     'lib.import': 'Bring in a Word file', 'lib.importHint': 'A Word (.docx) or text file. Chapters are found from its headings.',
     'lib.private': 'It all stays on this device.',
@@ -54,12 +53,80 @@ const WORDS = {
     'err.big': 'That file is too large. The limit is 24 MB.',
     'err.generic': 'Something went wrong. Try again.',
     'err.missing': 'That isn’t here any more.',
+    "lib.lede": "Edit and polish your book with your agent. Every version is kept, so you can compare and go back.",
+    "lib.startNew": "Start a new book from scratch",
+    "found.title": "Your book is already on your Sudo",
+    "found.lede": "You sent this to your agent. Open it here to edit and polish it.",
+    "found.sent": "{words} words. Sent {when}",
+    "found.saved": "{words} words. Saved {when}",
+    "found.open": "Open it here",
+    "pol.title": "Polish your book",
+    "pol.lede": "Your agent goes through it chapter by chapter and suggests edits. You decide what to keep.",
+    "pol.light": "Spelling and grammar only",
+    "pol.lightSub": "Mistakes fixed. Every sentence stays yours.",
+    "pol.smooth": "Make it read smoothly",
+    "pol.smoothSub": "Also untangles awkward or repeated sentences, in your voice.",
+    "pol.custom": "My own instructions",
+    "pol.customSub": "Tell your agent what to look for.",
+    "pol.notePlaceholder": "For example: keep my Arabic words, and make the dialogue sound more natural",
+    "pol.whichAll": "The whole book",
+    "pol.whichSome": "{n} chapters",
+    "pol.start": "Start polishing",
+    "pol.pickOne": "Choose at least one chapter.",
+    "pol.needNote": "Write what your agent should do.",
+    "pol.already": "Your agent is already polishing this book.",
+    "pol.safe": "It runs on its own, so you can close this page. Your book only changes when you keep an edit.",
+    "pol.running": "Polishing chapter {n} of {total}",
+    "pol.runningNote": "You can close this page. The edits wait here for you to review.",
+    "pol.stop": "Stop",
+    "pol.someFailed": "{n} chapters could not be polished. You can try them again.",
+    "pol.credit": "Polishing stopped: you are out of credit. Add more in Settings, then start again.",
+    "pol.noAgent": "Polishing needs your agent connected to an AI model. Set one up in Settings first.",
+    "pol.failed": "Polishing stopped because your agent did not answer. Try again in a little while.",
+    "rev.ready": "Edits ready for {n} chapters",
+    "rev.readyNote": "Look through what your agent changed and keep what you like.",
+    "rev.open": "Review the edits",
+    "rev.lede": "Review your agent’s edits",
+    "rev.keepAll": "Keep all {n}",
+    "rev.keepAllConfirm": "Keep the edits in all {n} chapters? You can still go back in Book history.",
+    "rev.keptAll": "Kept. Your earlier book is in Book history.",
+    "rev.count": "Left to review: {total}",
+    "rev.editedSince": "You changed this chapter after your agent edited it. Keeping its edit replaces your later change; your change stays in the chapter’s history.",
+    "rev.keep": "Keep these edits",
+    "rev.leave": "Leave it as it was",
+    "rev.kept": "Kept.",
+    "rev.allDone": "All edits reviewed.",
+    "rev.pill": "Edits to review",
+    "whole.open": "Read and edit the whole book",
+    "whole.jump": "Go to a chapter",
+    "book.importNewer": "Bring in a newer copy",
+    "book.chapters": "Chapters ({n})",
+    "book.backToBook": "Back to the book",
+    "ch.historyShort": "Versions of this chapter",
+    "v.fromPolish": "Edits by your agent, kept by you",
+    "hist.open": "Book history",
+    "hist.lede": "The whole book at moments worth going back to.",
+    "hist.save": "Save this version",
+    "hist.savePrompt": "Name this version of the book, for example \"Sent to the publisher\"",
+    "hist.saved": "Saved.",
+    "hist.empty": "Nothing here yet.",
+    "hist.import": "Brought in from {file}",
+    "hist.importNoFile": "Brought in from a file",
+    "hist.polish": "Before polishing",
+    "hist.beforeKeep": "Before keeping all edits",
+    "hist.beforeRestore": "Before going back",
+    "hist.manual": "Saved by you",
+    "hist.same": "The book is the same now as it was then.",
+    "hist.changed": "{n} chapters changed since then",
+    "hist.restore": "Go back to this version",
+    "hist.restoreConfirm": "Put the whole book back the way it was then?",
+    "hist.restored": "The book is back the way it was. Nothing was lost.",
+    "hist.restoreNote": "The book as it is now is saved first, so you can come back to it.",
   },
   es: {
     'app.name': 'Libro', 'crumb.dashboard': 'Panel',
     'lib.title': 'Tus libros',
-    'lib.lede': 'Escribe capítulo a capítulo. Se guarda cada versión, para comparar y volver atrás.',
-    'lib.empty': 'Aún no hay libros. Empieza uno o trae un libro que ya tengas en Word.',
+        'lib.empty': 'Aún no hay libros. Empieza uno o trae un libro que ya tengas en Word.',
     'lib.newTitle': 'Título del libro', 'lib.start': 'Empezar un libro',
     'lib.import': 'Traer un archivo de Word', 'lib.importHint': 'Un archivo de Word (.docx) o de texto. Los capítulos salen de sus títulos.',
     'lib.private': 'Todo se queda en este dispositivo.',
@@ -106,12 +173,80 @@ const WORDS = {
     'err.big': 'Ese archivo es demasiado grande. El límite es 24 MB.',
     'err.generic': 'Algo salió mal. Inténtalo de nuevo.',
     'err.missing': 'Eso ya no está aquí.',
+    "lib.lede": "Edita y pule tu libro con tu asistente. Se guarda cada versión, para comparar y volver atrás.",
+    "lib.startNew": "Empezar un libro nuevo desde cero",
+    "found.title": "Tu libro ya está en tu Sudo",
+    "found.lede": "Se lo enviaste a tu asistente. Ábrelo aquí para editarlo y pulirlo.",
+    "found.sent": "{words} palabras. Enviado {when}",
+    "found.saved": "{words} palabras. Guardado {when}",
+    "found.open": "Abrir aquí",
+    "pol.title": "Pule tu libro",
+    "pol.lede": "Tu asistente lo revisa capítulo a capítulo y te sugiere cambios. Tú decides qué quedarte.",
+    "pol.light": "Solo ortografía y gramática",
+    "pol.lightSub": "Corrige errores. Cada frase sigue siendo tuya.",
+    "pol.smooth": "Que se lea con fluidez",
+    "pol.smoothSub": "También aclara frases torpes o repetidas, con tu propia voz.",
+    "pol.custom": "Mis propias instrucciones",
+    "pol.customSub": "Dile a tu asistente qué buscar.",
+    "pol.notePlaceholder": "Por ejemplo: respeta mis palabras en árabe y haz que los diálogos suenen más naturales",
+    "pol.whichAll": "Todo el libro",
+    "pol.whichSome": "{n} capítulos",
+    "pol.start": "Empezar a pulir",
+    "pol.pickOne": "Elige al menos un capítulo.",
+    "pol.needNote": "Escribe qué debe hacer tu asistente.",
+    "pol.already": "Tu asistente ya está puliendo este libro.",
+    "pol.safe": "Funciona solo, así que puedes cerrar esta página. Tu libro solo cambia cuando aceptas un cambio.",
+    "pol.running": "Puliendo el capítulo {n} de {total}",
+    "pol.runningNote": "Puedes cerrar esta página. Los cambios te esperan aquí para revisarlos.",
+    "pol.stop": "Detener",
+    "pol.someFailed": "No se pudieron pulir {n} capítulos. Puedes intentarlo de nuevo.",
+    "pol.credit": "Se detuvo: no te queda crédito. Añade más en Ajustes y vuelve a empezar.",
+    "pol.noAgent": "Para pulir, tu asistente necesita un modelo de IA. Configúralo primero en Ajustes.",
+    "pol.failed": "Se detuvo porque tu asistente no respondió. Inténtalo de nuevo dentro de un rato.",
+    "rev.ready": "Cambios listos en {n} capítulos",
+    "rev.readyNote": "Revisa lo que cambió tu asistente y quédate con lo que te guste.",
+    "rev.open": "Revisar los cambios",
+    "rev.lede": "Revisa los cambios de tu asistente",
+    "rev.keepAll": "Aceptar los {n}",
+    "rev.keepAllConfirm": "¿Aceptar los cambios de los {n} capítulos? Aún puedes volver atrás desde el Historial del libro.",
+    "rev.keptAll": "Aceptados. Tu libro anterior está en el Historial del libro.",
+    "rev.count": "Quedan por revisar: {total}",
+    "rev.editedSince": "Cambiaste este capítulo después de que tu asistente lo editara. Aceptar su cambio reemplaza el tuyo; el tuyo queda en el historial del capítulo.",
+    "rev.keep": "Aceptar estos cambios",
+    "rev.leave": "Dejarlo como estaba",
+    "rev.kept": "Aceptado.",
+    "rev.allDone": "Todos los cambios revisados.",
+    "rev.pill": "Cambios por revisar",
+    "whole.open": "Leer y editar todo el libro",
+    "whole.jump": "Ir a un capítulo",
+    "book.importNewer": "Traer una copia más nueva",
+    "book.chapters": "Capítulos ({n})",
+    "book.backToBook": "Volver al libro",
+    "ch.historyShort": "Versiones de este capítulo",
+    "v.fromPolish": "Cambios de tu asistente, aceptados por ti",
+    "hist.open": "Historial del libro",
+    "hist.lede": "Todo el libro en momentos a los que vale la pena volver.",
+    "hist.save": "Guardar esta versión",
+    "hist.savePrompt": "Nombre para esta versión del libro, por ejemplo «Enviado a la editorial»",
+    "hist.saved": "Guardado.",
+    "hist.empty": "Aún no hay nada aquí.",
+    "hist.import": "Traído de {file}",
+    "hist.importNoFile": "Traído de un archivo",
+    "hist.polish": "Antes de pulir",
+    "hist.beforeKeep": "Antes de aceptar todos los cambios",
+    "hist.beforeRestore": "Antes de volver atrás",
+    "hist.manual": "Guardado por ti",
+    "hist.same": "El libro está igual que entonces.",
+    "hist.changed": "{n} capítulos cambiaron desde entonces",
+    "hist.restore": "Volver a esta versión",
+    "hist.restoreConfirm": "¿Dejar todo el libro como estaba entonces?",
+    "hist.restored": "El libro volvió a como estaba. No se perdió nada.",
+    "hist.restoreNote": "Primero se guarda el libro tal como está ahora, para que puedas volver a él.",
   },
   zh: {
     'app.name': '书稿', 'crumb.dashboard': '控制台',
     'lib.title': '你的书',
-    'lib.lede': '一章一章地写。每个版本都会保留，可以比较，也可以回到以前的版本。',
-    'lib.empty': '还没有书。新建一本，或者导入你已有的 Word 书稿。',
+        'lib.empty': '还没有书。新建一本，或者导入你已有的 Word 书稿。',
     'lib.newTitle': '书名', 'lib.start': '开始写一本书',
     'lib.import': '导入 Word 文件', 'lib.importHint': 'Word（.docx）或文本文件。会按标题分出章节。',
     'lib.private': '所有内容都只保存在这台设备上。',
@@ -158,12 +293,80 @@ const WORDS = {
     'err.big': '文件太大了，上限是 24 MB。',
     'err.generic': '出了点问题，请再试一次。',
     'err.missing': '这个内容已经不在了。',
+    "lib.lede": "和你的助手一起编辑、润色你的书。每个版本都会保留，可以比较，也可以回到以前的版本。",
+    "lib.startNew": "从头开始写一本新书",
+    "found.title": "你的书已经在 Sudo 上了",
+    "found.lede": "这是你发给助手的文件。在这里打开，就能编辑和润色。",
+    "found.sent": "{words} 字，{when}发送",
+    "found.saved": "{words} 字，{when}保存",
+    "found.open": "在这里打开",
+    "pol.title": "润色你的书",
+    "pol.lede": "助手会一章一章地读，并给出修改建议。保留哪些由你决定。",
+    "pol.light": "只改拼写和语法",
+    "pol.lightSub": "只修正错误，每句话仍是你的原话。",
+    "pol.smooth": "让文字更通顺",
+    "pol.smoothSub": "同时理顺别扭或重复的句子，保留你的风格。",
+    "pol.custom": "按我的要求",
+    "pol.customSub": "告诉助手要注意什么。",
+    "pol.notePlaceholder": "例如：保留我用的阿拉伯语词，让对话听起来更自然",
+    "pol.whichAll": "整本书",
+    "pol.whichSome": "{n} 章",
+    "pol.start": "开始润色",
+    "pol.pickOne": "请至少选择一章。",
+    "pol.needNote": "请写下助手要做什么。",
+    "pol.already": "助手已经在润色这本书了。",
+    "pol.safe": "它会自己进行，你可以关掉这个页面。只有你保留修改时，书才会改变。",
+    "pol.running": "正在润色第 {n} 章，共 {total} 章",
+    "pol.runningNote": "你可以关掉这个页面。修改会在这里等你审阅。",
+    "pol.stop": "停止",
+    "pol.someFailed": "有 {n} 章没能润色，可以再试一次。",
+    "pol.credit": "润色已停止：额度用完了。请在设置中充值后再开始。",
+    "pol.noAgent": "润色需要助手连接一个 AI 模型。请先在设置中配置。",
+    "pol.failed": "润色已停止，因为助手没有回应。请过一会儿再试。",
+    "rev.ready": "{n} 章的修改已经好了",
+    "rev.readyNote": "看看助手改了什么，保留你喜欢的。",
+    "rev.open": "审阅修改",
+    "rev.lede": "审阅助手的修改",
+    "rev.keepAll": "全部保留（{n}）",
+    "rev.keepAllConfirm": "保留全部 {n} 章的修改吗？之后仍可以在“书的历史”里回到以前。",
+    "rev.keptAll": "已保留。之前的书在“书的历史”里。",
+    "rev.count": "还有 {total} 章待审阅",
+    "rev.editedSince": "助手修改之后，你又改过这一章。保留助手的修改会替换你之后的改动；你的改动仍保存在本章的历史里。",
+    "rev.keep": "保留这些修改",
+    "rev.leave": "保持原样",
+    "rev.kept": "已保留。",
+    "rev.allDone": "所有修改都审阅完了。",
+    "rev.pill": "有待审阅的修改",
+    "whole.open": "阅读和编辑整本书",
+    "whole.jump": "跳到某一章",
+    "book.importNewer": "导入更新的版本",
+    "book.chapters": "章节（{n}）",
+    "book.backToBook": "回到这本书",
+    "ch.historyShort": "本章的版本",
+    "v.fromPolish": "助手的修改，由你保留",
+    "hist.open": "书的历史",
+    "hist.lede": "整本书在值得回去的时刻的样子。",
+    "hist.save": "保存这个版本",
+    "hist.savePrompt": "给这一版书起个名字，比如“已交给出版社”",
+    "hist.saved": "已保存。",
+    "hist.empty": "这里还没有内容。",
+    "hist.import": "从 {file} 导入",
+    "hist.importNoFile": "从文件导入",
+    "hist.polish": "润色之前",
+    "hist.beforeKeep": "全部保留修改之前",
+    "hist.beforeRestore": "回到以前之前",
+    "hist.manual": "由你保存",
+    "hist.same": "现在的书和当时一样。",
+    "hist.changed": "从那以后有 {n} 章改动过",
+    "hist.restore": "回到这个版本",
+    "hist.restoreConfirm": "把整本书恢复成当时的样子吗？",
+    "hist.restored": "书已恢复原样，什么都没有丢。",
+    "hist.restoreNote": "会先保存现在的书，你随时可以再回来。",
   },
   ar: {
     'app.name': 'الكتاب', 'crumb.dashboard': 'لوحة التحكم',
     'lib.title': 'كتبك',
-    'lib.lede': 'اكتب فصلًا بعد فصل. تُحفظ كل نسخة، فتستطيع المقارنة والرجوع إلى ما سبق.',
-    'lib.empty': 'لا توجد كتب بعد. ابدأ كتابًا، أو أحضر كتابًا لديك في ملف Word.',
+        'lib.empty': 'لا توجد كتب بعد. ابدأ كتابًا، أو أحضر كتابًا لديك في ملف Word.',
     'lib.newTitle': 'عنوان الكتاب', 'lib.start': 'ابدأ كتابًا',
     'lib.import': 'أحضر ملف Word', 'lib.importHint': 'ملف ⁨Word (.docx)⁩ أو ملف نصي. تُستخرج الفصول من عناوينه.',
     'lib.private': 'كل شيء يبقى على هذا الجهاز.',
@@ -210,10 +413,80 @@ const WORDS = {
     'err.big': 'الملف كبير جدًا. الحد الأقصى 24 ميغابايت.',
     'err.generic': 'حدث خطأ ما. حاول مرة أخرى.',
     'err.missing': 'لم يعد هذا موجودًا.',
+    "lib.lede": "حرّر كتابك ونقّحه مع مساعدك. تُحفظ كل نسخة، فتستطيع المقارنة والرجوع.",
+    "lib.startNew": "ابدأ كتابًا جديدًا من الصفر",
+    "found.title": "كتابك موجود بالفعل على Sudo",
+    "found.lede": "أرسلته إلى مساعدك. افتحه هنا لتحرّره وتنقّحه.",
+    "found.sent": "{words} كلمة. أُرسل {when}",
+    "found.saved": "{words} كلمة. حُفظ {when}",
+    "found.open": "افتحه هنا",
+    "pol.title": "نقّح كتابك",
+    "pol.lede": "يمرّ مساعدك عليه فصلًا بعد فصل ويقترح تعديلات، وأنت تقرّر ما تحتفظ به.",
+    "pol.light": "الإملاء والنحو فقط",
+    "pol.lightSub": "تُصحَّح الأخطاء، وتبقى كل جملة كما كتبتها.",
+    "pol.smooth": "اجعله سلسًا",
+    "pol.smoothSub": "ويفكّ أيضًا الجمل الركيكة أو المكررة، بأسلوبك أنت.",
+    "pol.custom": "تعليماتي الخاصة",
+    "pol.customSub": "أخبر مساعدك بما يبحث عنه.",
+    "pol.notePlaceholder": "مثلًا: احتفظ بكلماتي العامية، واجعل الحوار أكثر طبيعية",
+    "pol.whichAll": "الكتاب كله",
+    "pol.whichSome": "{n} فصول",
+    "pol.start": "ابدأ التنقيح",
+    "pol.pickOne": "اختر فصلًا واحدًا على الأقل.",
+    "pol.needNote": "اكتب ما يجب أن يفعله مساعدك.",
+    "pol.already": "مساعدك ينقّح هذا الكتاب بالفعل.",
+    "pol.safe": "يعمل وحده، فيمكنك إغلاق هذه الصفحة. لا يتغيّر كتابك إلا حين تحتفظ بتعديل.",
+    "pol.running": "جارٍ تنقيح الفصل {n} من {total}",
+    "pol.runningNote": "يمكنك إغلاق هذه الصفحة. ستنتظرك التعديلات هنا لمراجعتها.",
+    "pol.stop": "إيقاف",
+    "pol.someFailed": "تعذّر تنقيح {n} فصول. يمكنك المحاولة مرة أخرى.",
+    "pol.credit": "توقف التنقيح: نفد رصيدك. أضف المزيد من الإعدادات ثم ابدأ من جديد.",
+    "pol.noAgent": "يحتاج التنقيح إلى ربط مساعدك بنموذج ذكاء اصطناعي. اضبطه أولًا من الإعدادات.",
+    "pol.failed": "توقف التنقيح لأن مساعدك لم يرد. حاول مرة أخرى بعد قليل.",
+    "rev.ready": "التعديلات جاهزة لـ{n} فصول",
+    "rev.readyNote": "راجع ما غيّره مساعدك واحتفظ بما يعجبك.",
+    "rev.open": "راجع التعديلات",
+    "rev.lede": "راجع تعديلات مساعدك",
+    "rev.keepAll": "احتفظ بها كلها ({n})",
+    "rev.keepAllConfirm": "هل تحتفظ بتعديلات الفصول الـ{n} كلها؟ يمكنك الرجوع لاحقًا من سجل الكتاب.",
+    "rev.keptAll": "تم. كتابك السابق محفوظ في سجل الكتاب.",
+    "rev.count": "متبقٍّ للمراجعة: {total}",
+    "rev.editedSince": "غيّرت هذا الفصل بعد أن عدّله مساعدك. الاحتفاظ بتعديله يحلّ محل تغييرك اللاحق، ويبقى تغييرك في سجل الفصل.",
+    "rev.keep": "احتفظ بهذه التعديلات",
+    "rev.leave": "اتركه كما كان",
+    "rev.kept": "تم الاحتفاظ.",
+    "rev.allDone": "روجعت كل التعديلات.",
+    "rev.pill": "تعديلات للمراجعة",
+    "whole.open": "اقرأ الكتاب كله وحرّره",
+    "whole.jump": "انتقل إلى فصل",
+    "book.importNewer": "أحضر نسخة أحدث",
+    "book.chapters": "الفصول ({n})",
+    "book.backToBook": "عودة إلى الكتاب",
+    "ch.historyShort": "نسخ هذا الفصل",
+    "v.fromPolish": "تعديلات مساعدك، احتفظت بها أنت",
+    "hist.open": "سجل الكتاب",
+    "hist.lede": "الكتاب كله في لحظات تستحق الرجوع إليها.",
+    "hist.save": "احفظ هذه النسخة",
+    "hist.savePrompt": "اسم لهذه النسخة من الكتاب، مثل «أُرسلت إلى الناشر»",
+    "hist.saved": "تم الحفظ.",
+    "hist.empty": "لا شيء هنا بعد.",
+    "hist.import": "أُحضر من {file}",
+    "hist.importNoFile": "أُحضر من ملف",
+    "hist.polish": "قبل التنقيح",
+    "hist.beforeKeep": "قبل الاحتفاظ بكل التعديلات",
+    "hist.beforeRestore": "قبل الرجوع",
+    "hist.manual": "حفظته أنت",
+    "hist.same": "الكتاب الآن كما كان حينها.",
+    "hist.changed": "تغيّر {n} فصول منذ ذلك الحين",
+    "hist.restore": "ارجع إلى هذه النسخة",
+    "hist.restoreConfirm": "هل تعيد الكتاب كله إلى ما كان عليه حينها؟",
+    "hist.restored": "عاد الكتاب كما كان، ولم يضِع شيء.",
+    "hist.restoreNote": "يُحفظ الكتاب بحالته الآن أولًا، لتستطيع الرجوع إليه.",
   },
 };
 
 let LANG = 'en';
+let routing = 0;
 const t = (k, vars) => {
   let s = (WORDS[LANG] && WORDS[LANG][k]) || WORDS.en[k] || k;
   if (vars) for (const [name, value] of Object.entries(vars)) s = s.split('{' + name + '}').join(String(value));
@@ -276,6 +549,8 @@ function toast(msg) {
 }
 
 async function api(path, opts = {}) {
+  // A page that was left while it loaded must not draw over the next one.
+  const gen = routing;
   const init = { method: opts.method || 'GET', headers: {} };
   if (opts.json !== undefined) { init.body = JSON.stringify(opts.json); init.headers['Content-Type'] = 'application/json'; }
   if (opts.body !== undefined) init.body = opts.body;
@@ -283,6 +558,7 @@ async function api(path, opts = {}) {
   let data = {};
   try { data = await r.json(); } catch (_) {}
   if (!r.ok) { const e = new Error(data.error || 'failed'); e.code = r.status; e.key = data.error; throw e; }
+  if (init.method === 'GET' && gen !== routing) throw Object.assign(new Error('stale'), { stale: true });
   return data;
 }
 function errorText(e) {
@@ -380,16 +656,60 @@ window.addEventListener('beforeunload', e => { if (writer.dirty) { leaveWriter()
 
 // ── Views ────────────────────────────────────────────────────────────────────
 
+async function foundDocuments(imported) {
+  // Long documents the owner already sent their agent (the dashboard looks).
+  try {
+    const r = await fetch('../../api/documents/found', { credentials: 'same-origin' });
+    if (!r.ok) return [];
+    const { documents } = await r.json();
+    return (documents || []).filter(d => !(imported || []).includes(d.id));
+  } catch (_) { return []; }
+}
+
+async function openFound(doc, bookId) {
+  clear();
+  setBand(t('imp.title'), doc.name);
+  main.append(el('section', 'card', t('imp.reading')));
+  try {
+    const r = await fetch('../../api/documents/raw?id=' + encodeURIComponent(doc.id), { credentials: 'same-origin' });
+    if (!r.ok) throw Object.assign(new Error('missing'), { code: r.status });
+    const name = decodeURIComponent(r.headers.get('X-File-Name') || doc.name);
+    const blob = await r.blob();
+    importFlow(new File([blob], name), bookId || null, doc.id);
+  } catch (e) {
+    clear();
+    main.append(el('section', 'card', errorText(e)));
+  }
+}
+
 async function viewLibrary() {
   setBand(t('lib.title'), t('lib.lede'));
-  const { books } = await api('books');
+  const { books, imported_documents } = await api('books');
+  const found = await foundDocuments(imported_documents);
   clear();
-  if (books.length === 1 && !sessionStorage.getItem('book-stay-library') && !location.hash) {
+  if (books.length === 1 && !found.length && !sessionStorage.getItem('book-stay-library') && !location.hash) {
     location.replace('#/b/' + books[0].id);
     return;
   }
+  if (found.length) {
+    const card = el('section', 'card found');
+    card.append(el('h2', '', t('found.title')), el('p', '', t('found.lede')));
+    const list = el('ul', 'list');
+    list.style.marginTop = '12px';
+    found.forEach(d => {
+      const li = el('li', 'row');
+      const m = el('span', 'main');
+      m.append(el('span', 'title', d.name),
+        el('span', 'sub', t(d.sent ? 'found.sent' : 'found.saved', { words: num(d.words), when: when(d.modified) })));
+      li.append(m, button(t('found.open'), 'primary', () => openFound(d)));
+      list.append(li);
+    });
+    card.append(list);
+    main.append(card);
+  }
   if (books.length) {
     const list = el('ul', 'list');
+    if (found.length) list.style.marginTop = '14px';
     books.forEach(b => {
       const li = el('li');
       const a = el('a', 'row book-row');
@@ -404,15 +724,24 @@ async function viewLibrary() {
     main.append(list);
   }
 
-  const start = el('section', 'card' + (books.length ? '' : ' empty'));
-  if (!books.length) start.append(el('p', '', t('lib.empty')));
+  const imp = el('section', 'card');
+  imp.style.marginTop = '14px';
+  imp.append(el('h2', '', t('lib.import')), el('p', '', t('lib.importHint')));
+  const row = el('div', 'toolbar');
+  row.style.margin = '12px 0 0';
+  row.append(filePicker(t('lib.import'), books.length || found.length ? '' : 'primary', null));
+  imp.append(row, el('p', 'microcopy', t('lib.private')));
+  main.append(imp);
+
+  const start = el('details', 'removed');
+  start.append(el('summary', '', t('lib.startNew')));
   const form = el('form', 'inline-form');
-  form.style.marginTop = books.length ? '0' : '14px';
+  form.style.marginTop = '8px';
   const input = el('input', 'input');
   input.placeholder = t('lib.newTitle');
   input.setAttribute('aria-label', t('lib.newTitle'));
   input.maxLength = 200;
-  const go = button(t('lib.start'), 'primary', null, 'plus');
+  const go = button(t('lib.start'), '', null, 'plus');
   go.type = 'submit';
   form.append(input, go);
   form.addEventListener('submit', async e => {
@@ -428,14 +757,6 @@ async function viewLibrary() {
   });
   start.append(form);
   main.append(start);
-
-  const imp = el('section', 'card');
-  imp.append(el('h2', '', t('lib.import')), el('p', '', t('lib.importHint')));
-  const row = el('div', 'toolbar');
-  row.style.margin = '12px 0 0';
-  row.append(filePicker(t('lib.import'), '', null));
-  imp.append(row, el('p', 'microcopy', t('lib.private')));
-  main.append(imp);
 }
 
 function filePicker(label, cls, bookId) {
@@ -450,7 +771,7 @@ function filePicker(label, cls, bookId) {
   return wrap;
 }
 
-async function importFlow(file, bookId) {
+async function importFlow(file, bookId, docId) {
   leaveWriter();
   clear();
   setBand(t('imp.title'), file.name);
@@ -458,7 +779,7 @@ async function importFlow(file, bookId) {
   card.append(el('p', '', t('imp.reading')));
   main.append(card);
   const q = `name=${encodeURIComponent(file.name)}&book=${encodeURIComponent(bookId || '')}` +
-            `&untitled=${encodeURIComponent(t('ch.untitled'))}`;
+            `&untitled=${encodeURIComponent(t('ch.untitled'))}&doc=${encodeURIComponent(docId || '')}`;
   let preview;
   try {
     preview = await api('import?' + q, { method: 'POST', body: file });
@@ -513,7 +834,97 @@ async function importFlow(file, bookId) {
 }
 
 let arranging = false;
+let polishTimer = null;
+
+function polishProblem(reason) {
+  const r = (reason || '').toLowerCase();
+  if (r.includes('credit')) return t('pol.credit');
+  if (r.includes('no-agent') || r.includes('not configured')) return t('pol.noAgent');
+  return t('pol.failed');
+}
+
+function polishCard(bid, book) {
+  const p = book.polish;
+  if (p && p.state === 'running') {
+    const card = el('section', 'card polish running');
+    const n = Math.min(p.done + p.failed + 1, p.total);
+    card.append(el('h2', '', t('pol.running', { n: num(n), total: num(p.total) })));
+    const bar = el('div', 'progress');
+    const fill = el('span');
+    fill.style.width = Math.round(100 * (p.done + p.failed) / Math.max(1, p.total)) + '%';
+    bar.append(fill);
+    card.append(bar, el('p', '', t('pol.runningNote')));
+    const stop = button(t('pol.stop'), 'quiet', async () => {
+      await api(`books/${bid}/polish/stop`, { method: 'POST' }); route();
+    });
+    stop.style.marginTop = '8px';
+    card.append(stop);
+    clearTimeout(polishTimer);
+    polishTimer = setTimeout(() => { if (location.hash === '#/b/' + bid) route(); }, 6000);
+    return card;
+  }
+  const card = el('section', 'card polish');
+  if (p && p.state === 'stopped' && p.stop_reason) card.append(el('p', 'status bad', polishProblem(p.stop_reason)));
+  else if (p && p.failed && p.state === 'done') card.append(el('p', 'status bad', t('pol.someFailed', { n: num(p.failed) })));
+  card.append(el('h2', '', t('pol.title')), el('p', '', t('pol.lede')));
+  const opts = el('div', 'choices');
+  let how = 'light';
+  const note = el('textarea', 'input note');
+  note.placeholder = t('pol.notePlaceholder');
+  note.rows = 3;
+  note.maxLength = 1200;
+  note.hidden = true;
+  [['light', 'pol.light', 'pol.lightSub'], ['smooth', 'pol.smooth', 'pol.smoothSub'], ['custom', 'pol.custom', 'pol.customSub']].forEach(([v, k, sub], i) => {
+    const lab = el('label', 'choice');
+    const r = el('input');
+    r.type = 'radio'; r.name = 'how'; r.value = v; r.checked = i === 0;
+    r.addEventListener('change', () => { how = v; note.hidden = v !== 'custom'; if (v === 'custom') note.focus(); });
+    const txt = el('span');
+    txt.append(el('strong', '', t(k)), el('small', '', t(sub)));
+    lab.append(r, txt);
+    opts.append(lab);
+  });
+  card.append(opts, note);
+
+  // Which chapters: the whole book unless they pick.
+  const pick = el('details', 'pick');
+  const summary = el('summary', '', t('pol.whichAll'));
+  pick.append(summary);
+  const boxes = [];
+  const list = el('div', 'pick-list');
+  book.chapters.forEach(c => {
+    const lab = el('label', 'pick-row');
+    const cb = el('input');
+    cb.type = 'checkbox'; cb.checked = true; cb.value = c.id;
+    cb.addEventListener('change', () => {
+      const n = boxes.filter(b => b.checked).length;
+      summary.textContent = n === boxes.length ? t('pol.whichAll') : t('pol.whichSome', { n: num(n) });
+    });
+    boxes.push(cb);
+    lab.append(cb, el('span', '', c.title));
+    list.append(lab);
+  });
+  pick.append(list);
+  card.append(pick);
+
+  const go = button(t('pol.start'), 'primary', async () => {
+    const chosen = boxes.filter(b => b.checked).map(b => b.value);
+    if (!chosen.length) { toast(t('pol.pickOne')); return; }
+    if (how === 'custom' && !note.value.trim()) { note.focus(); toast(t('pol.needNote')); return; }
+    go.disabled = true;
+    try {
+      await api(`books/${bid}/polish`, { method: 'POST', json: {
+        how, note: note.value.trim(), chapters: chosen.length === boxes.length ? null : chosen } });
+      route();
+    } catch (e) { toast(e.key === 'running' ? t('pol.already') : errorText(e)); go.disabled = false; }
+  }, 'pen');
+  go.style.marginTop = '12px';
+  card.append(go, el('p', 'microcopy', t('pol.safe')));
+  return card;
+}
+
 async function viewBook(bid) {
+  clearTimeout(polishTimer);
   const book = await api('books/' + bid);
   setBand(book.title, t('lib.stats', { words: num(book.words), chapters: num(book.chapters.length) }));
   clear();
@@ -528,19 +939,25 @@ async function viewBook(bid) {
   }, 'pen'));
   main.append(bar);
 
-  const actions = el('div', 'toolbar');
-  actions.append(button(t('book.addChapter'), 'primary', async () => {
-    try {
-      const c = await api(`books/${bid}/chapters`, { method: 'POST',
-        json: { title: t('ch.untitled', { n: book.chapters.length + 1 }) } });
-      location.hash = `#/b/${bid}/c/${c.id}`;
-    } catch (e) { toast(errorText(e)); }
-  }, 'plus'));
-  actions.append(filePicker(t('book.import'), '', bid));
-  if (book.chapters.length) {
-    actions.append(link(t('book.downloadWord'), '', `api/books/${bid}/export/docx`, 'download'));
-    actions.append(link(t('book.downloadText'), 'quiet', `api/books/${bid}/export/txt`));
+  if (book.suggestions) {
+    const ready = el('section', 'card review-ready');
+    ready.append(el('h2', '', t('rev.ready', { n: num(book.suggestions) })), el('p', '', t('rev.readyNote')));
+    const go = link(t('rev.open'), 'primary', `#/b/${bid}/review`);
+    go.style.marginTop = '12px';
+    ready.append(go);
+    main.append(ready);
   }
+
+  if (book.chapters.length) main.append(polishCard(bid, book));
+
+  const actions = el('div', 'toolbar');
+  actions.style.marginTop = '14px';
+  if (book.chapters.length) {
+    actions.append(link(t('whole.open'), '', `#/b/${bid}/all`, 'pen'));
+    actions.append(link(t('book.downloadWord'), '', `api/books/${bid}/export/docx`, 'download'));
+  }
+  actions.append(filePicker(t('book.importNewer'), '', bid));
+  actions.append(link(t('hist.open'), 'quiet', `#/b/${bid}/history`, 'history'));
   main.append(actions);
 
   if (!book.chapters.length) {
@@ -548,14 +965,24 @@ async function viewBook(bid) {
     empty.append(el('p', '', t('book.noChapters')));
     main.append(empty);
   } else {
+    const chapters = el('details', 'chapters');
+    if (sessionStorage.getItem('book-chapters-open') === '1' || arranging) chapters.open = true;
+    chapters.addEventListener('toggle', () => sessionStorage.setItem('book-chapters-open', chapters.open ? '1' : '0'));
+    chapters.append(el('summary', 'section-title', t('book.chapters', { n: num(book.chapters.length) })));
     const head = el('div', 'toolbar');
-    head.style.margin = '22px 0 10px';
-    head.append(el('h2', 'section-title grow', t('ch.back')));
-    head.lastChild.style.margin = '0';
+    head.style.margin = '0 0 10px';
+    head.append(button(t('book.addChapter'), '', async () => {
+      try {
+        const c = await api(`books/${bid}/chapters`, { method: 'POST',
+          json: { title: t('ch.untitled', { n: book.chapters.length + 1 }) } });
+        location.hash = `#/b/${bid}/c/${c.id}`;
+      } catch (e) { toast(errorText(e)); }
+    }, 'plus'));
+    head.append(el('span', 'grow'));
     if (book.chapters.length > 1) {
       head.append(button(arranging ? t('book.done') : t('book.arrange'), 'quiet', () => { arranging = !arranging; route(); }));
     }
-    main.append(head);
+    chapters.append(head);
     const list = el('ul', 'list');
     const order = book.chapters.map(c => c.id);
     book.chapters.forEach((c, i) => {
@@ -587,8 +1014,8 @@ async function viewBook(bid) {
       li.append(row);
       list.append(li);
     });
-    main.append(list);
-    main.append(el('p', 'microcopy', t('lib.private')));
+    chapters.append(list);
+    main.append(chapters);
   }
 
   if (book.removed && book.removed.length) {
@@ -607,6 +1034,257 @@ async function viewBook(bid) {
     d.append(list);
     main.append(d);
   }
+  main.append(el('p', 'microcopy', t('lib.private')));
+}
+
+// ── The whole book on one page ───────────────────────────────────────────────
+const whole = { book: null, parts: new Map() };
+
+function wholeStatus() {
+  const s = $('save-status');
+  if (!s) return;
+  const parts = [...whole.parts.values()];
+  const bad = parts.some(p => p.failed), busy = parts.some(p => p.dirty || p.saving);
+  s.classList.toggle('bad', bad);
+  s.textContent = bad ? t('ch.offline') : busy ? t('ch.saving') : t('ch.saved');
+}
+
+async function saveWholePart(cid) {
+  const p = whole.parts.get(cid);
+  if (!p || !p.dirty || p.saving) return;
+  clearTimeout(p.timer);
+  p.dirty = false; p.saving = true; wholeStatus();
+  try {
+    const out = await api(`books/${whole.book}/chapters/${cid}`, { method: 'PUT',
+      json: { text: p.ed.value, title: p.title.value, base: p.base } });
+    if (out.version) p.base = out.version.n;
+    p.failed = false;
+  } catch (_) {
+    p.dirty = true; p.failed = true;
+    p.timer = setTimeout(() => saveWholePart(cid), 5000);
+  }
+  p.saving = false;
+  wholeStatus();
+  if (p.dirty && !p.failed) p.timer = setTimeout(() => saveWholePart(cid), 400);
+}
+
+async function flushWhole() {
+  for (const cid of whole.parts.keys()) await saveWholePart(cid);
+}
+
+function leaveWhole() {
+  for (const [cid, p] of whole.parts) {
+    if (!p.dirty) continue;
+    try {
+      navigator.sendBeacon(`api/books/${whole.book}/chapters/${cid}`,
+        new Blob([JSON.stringify({ text: p.ed.value, title: p.title.value, base: p.base })], { type: 'application/json' }));
+      p.dirty = false;
+    } catch (_) {}
+  }
+}
+window.addEventListener('pagehide', leaveWhole);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') leaveWhole(); });
+
+async function viewWhole(bid) {
+  const data = await api(`books/${bid}/text`);
+  setBand(data.title, '');
+  clear();
+  whole.book = bid; whole.parts = new Map();
+  const bar = el('div', 'toolbar sticky');
+  const back = link('', 'quiet icon-btn', '#/b/' + bid, 'back', true);
+  back.lastChild.remove();
+  back.setAttribute('aria-label', t('book.backToBook'));
+  const st = el('span', 'status', t('ch.saved'));
+  st.id = 'save-status';
+  const jump = el('select', 'input jump');
+  jump.setAttribute('aria-label', t('whole.jump'));
+  const first = el('option', '', t('whole.jump'));
+  first.value = '';
+  jump.append(first);
+  data.chapters.forEach((c, i) => {
+    const o = el('option', '', `${num(i + 1)}. ${c.title}`);
+    o.value = c.id;
+    jump.append(o);
+  });
+  jump.addEventListener('change', () => {
+    const target = document.getElementById('part-' + jump.value);
+    if (target) target.scrollIntoView({ block: 'start' });
+    jump.value = '';
+  });
+  bar.append(back, st, el('span', 'grow'), jump);
+  main.append(bar);
+
+  const doc = el('article', 'manuscript');
+  data.chapters.forEach((c, i) => {
+    const part = el('section', 'part');
+    part.id = 'part-' + c.id;
+    const head = el('div', 'part-head');
+    const title = el('input', 'chapter-title');
+    title.value = c.title; title.dir = 'auto'; title.maxLength = 200;
+    title.setAttribute('aria-label', t('ch.titlePlaceholder'));
+    head.append(el('span', 'num', num(i + 1)), title);
+    if (c.suggestion) head.append(link(t('rev.pill'), 'pill-link', `#/b/${bid}/review/${c.id}`));
+    const hist = link('', 'quiet icon-btn', `#/b/${bid}/c/${c.id}/versions`, 'history');
+    hist.lastChild.remove();
+    hist.setAttribute('aria-label', t('ch.historyShort'));
+    hist.title = t('ch.historyShort');
+    head.append(hist);
+    const ed = el('textarea', 'editor');
+    ed.value = c.text; ed.dir = 'auto'; ed.spellcheck = true;
+    ed.setAttribute('aria-label', c.title);
+    const state = { ed, title, base: c.version, dirty: false, saving: false, failed: false, timer: null };
+    whole.parts.set(c.id, state);
+    const fit = () => { ed.style.height = 'auto'; ed.style.height = ed.scrollHeight + 'px'; };
+    const changed = () => {
+      state.dirty = true; wholeStatus();
+      clearTimeout(state.timer);
+      state.timer = setTimeout(() => saveWholePart(c.id), 1500);
+    };
+    ed.addEventListener('input', () => { const y = window.scrollY; fit(); window.scrollTo(0, y); changed(); });
+    title.addEventListener('input', changed);
+    part.append(head, ed);
+    doc.append(part);
+    requestAnimationFrame(fit);
+  });
+  main.append(doc);
+}
+
+// ── Reviewing the agent's polish ─────────────────────────────────────────────
+function renderDiff(segments) {
+  const r = el('div', 'reader');
+  r.dir = 'auto';
+  segments.forEach(([op, text], i) => {
+    if (op === '+') { r.append(el('ins', '', text)); return; }
+    if (op === '-') { r.append(el('del', '', text)); return; }
+    const lines = text.split('\n');
+    const first = i === 0, last = i === segments.length - 1;
+    const keepHead = first ? 0 : 3, keepTail = last ? 0 : 3;
+    if (lines.length <= keepHead + keepTail + 4) { r.append(document.createTextNode(text)); return; }
+    const head = lines.slice(0, keepHead).join('\n'), tail = lines.slice(lines.length - keepTail).join('\n');
+    const middle = lines.slice(keepHead, lines.length - keepTail).join('\n');
+    if (keepHead) r.append(document.createTextNode(head + '\n'));
+    const hidden = lines.length - keepHead - keepTail;
+    const fold = button(t('cmp.fold', { n: num(hidden) }), 'quiet fold', () => fold.replaceWith(document.createTextNode(middle + (keepTail ? '\n' : ''))));
+    r.append(fold);
+    if (keepTail) r.append(document.createTextNode(tail));
+  });
+  return r;
+}
+
+async function viewReview(bid, cid) {
+  const [book, { suggestions }] = await Promise.all([api('books/' + bid), api(`books/${bid}/suggestions`)]);
+  if (!suggestions.length) { toast(t('rev.allDone')); location.replace('#/b/' + bid); return; }
+  const idx = Math.max(0, suggestions.findIndex(s => s.id === cid));
+  const s = suggestions[idx];
+  const d = await api(`books/${bid}/chapters/${s.id}/suggestion`);
+  setBand(book.title, t('rev.lede'));
+  clear();
+  const bar = el('div', 'toolbar');
+  bar.append(link(t('book.backToBook'), 'quiet', '#/b/' + bid, 'back', true), el('span', 'grow'));
+  if (suggestions.length > 1) {
+    bar.append(button(t('rev.keepAll', { n: num(suggestions.length) }), 'quiet', async () => {
+      if (!confirm(t('rev.keepAllConfirm', { n: num(suggestions.length) }))) return;
+      try { await api(`books/${bid}/suggestions/keep-all`, { method: 'POST' }); toast(t('rev.keptAll')); location.hash = '#/b/' + bid; }
+      catch (e) { toast(errorText(e)); }
+    }));
+  }
+  main.append(bar);
+
+  const head = el('div', 'review-head');
+  head.append(el('span', 'status', t('rev.count', { n: num(idx + 1), total: num(suggestions.length) })));
+  head.append(el('h2', 'review-title', `${num(s.position)}. ${d.title}`));
+  const sum = el('div', 'compare-sum');
+  sum.append(el('span', 'pill blue', t('cmp.added', { n: num(d.added) })), el('span', 'pill rust', t('cmp.removed', { n: num(d.removed) })));
+  head.append(sum);
+  main.append(head);
+  if (d.edited_since) main.append(el('div', 'notice', t('rev.editedSince')));
+  main.append(renderDiff(d.segments));
+  main.append(el('p', 'microcopy', t('cmp.legend')));
+
+  const next = () => {
+    const rest = suggestions.filter(x => x.id !== s.id);
+    if (!rest.length) { toast(t('rev.allDone')); location.hash = '#/b/' + bid; return; }
+    location.hash = `#/b/${bid}/review/${rest[Math.min(idx, rest.length - 1)].id}`;
+  };
+  const actions = el('div', 'toolbar review-actions');
+  actions.append(button(t('rev.keep'), 'primary', async () => {
+    try { await api(`books/${bid}/chapters/${s.id}/suggestion/keep`, { method: 'POST' }); toast(t('rev.kept')); next(); }
+    catch (e) { toast(errorText(e)); }
+  }));
+  actions.append(button(t('rev.leave'), '', async () => {
+    try { await api(`books/${bid}/chapters/${s.id}/suggestion/leave`, { method: 'POST' }); next(); }
+    catch (e) { toast(errorText(e)); }
+  }));
+  main.append(actions);
+}
+
+// ── The whole book over time ─────────────────────────────────────────────────
+function checkpointName(c) {
+  if (c.kind === 'import') return c.label ? t('hist.import', { file: c.label }) : t('hist.importNoFile');
+  if (c.kind === 'polish') return t('hist.polish');
+  if (c.kind === 'before-keep') return t('hist.beforeKeep');
+  if (c.kind === 'before-restore') return t('hist.beforeRestore');
+  return c.label || t('hist.manual');
+}
+
+async function viewHistory(bid) {
+  const [book, { checkpoints }] = await Promise.all([api('books/' + bid), api(`books/${bid}/checkpoints`)]);
+  setBand(book.title, t('hist.lede'));
+  clear();
+  const bar = el('div', 'toolbar');
+  bar.append(link(t('book.backToBook'), 'quiet', '#/b/' + bid, 'back', true), el('span', 'grow'));
+  bar.append(button(t('hist.save'), '', async () => {
+    const label = prompt(t('hist.savePrompt'), '');
+    if (label === null) return;
+    try { await api(`books/${bid}/checkpoints`, { method: 'POST', json: { label } }); toast(t('hist.saved')); route(); }
+    catch (e) { toast(errorText(e)); }
+  }, 'plus'));
+  main.append(bar);
+  if (!checkpoints.length) { main.append(el('section', 'card', t('hist.empty'))); return; }
+  const list = el('ul', 'list');
+  checkpoints.forEach(c => {
+    const li = el('li');
+    const a = el('a', 'row');
+    a.href = `#/b/${bid}/history/${c.id}`;
+    const m = el('span', 'main');
+    m.append(el('span', 'title', checkpointName(c)), el('span', 'sub', `${stamp(c.created)}. ${t('ch.words', { n: num(c.words) })}`));
+    a.append(m, icon('next', true));
+    li.append(a);
+    list.append(li);
+  });
+  main.append(list);
+}
+
+async function viewHistoryPoint(bid, id) {
+  const [book, data] = await Promise.all([api('books/' + bid), api(`books/${bid}/checkpoints/${id}`)]);
+  const c = data.checkpoint;
+  setBand(book.title, `${checkpointName(c)}. ${stamp(c.created)}`);
+  clear();
+  const bar = el('div', 'toolbar');
+  bar.append(link(t('hist.open'), 'quiet', `#/b/${bid}/history`, 'back', true));
+  main.append(bar);
+  if (!data.changes.length) { main.append(el('section', 'card', t('hist.same'))); return; }
+  main.append(el('h2', 'section-title', t('hist.changed', { n: num(data.changes.length) })));
+  const list = el('ul', 'list');
+  data.changes.forEach(ch => {
+    const li = el('li');
+    const a = el('a', 'row');
+    a.href = ch.then ? `#/b/${bid}/c/${ch.id}/compare/${ch.then}/${ch.now}` : `#/b/${bid}/c/${ch.id}`;
+    const m = el('span', 'main');
+    m.append(el('span', 'title', ch.title),
+      el('span', 'sub', `${t('cmp.added', { n: num(ch.added) })}. ${t('cmp.removed', { n: num(ch.removed) })}`));
+    a.append(m, icon('next', true));
+    li.append(a);
+    list.append(li);
+  });
+  main.append(list);
+  const go = button(t('hist.restore'), 'primary', async () => {
+    if (!confirm(t('hist.restoreConfirm'))) return;
+    try { await api(`books/${bid}/checkpoints/${id}/restore`, { method: 'POST' }); toast(t('hist.restored')); location.hash = '#/b/' + bid; }
+    catch (e) { toast(errorText(e)); }
+  });
+  go.style.marginTop = '14px';
+  main.append(go, el('p', 'microcopy', t('hist.restoreNote')));
 }
 
 async function viewChapter(bid, cid) {
@@ -690,7 +1368,7 @@ async function viewChapter(bid, cid) {
 function versionSource(v) {
   if (v.source === 'restore') return t('v.fromRestore', { n: num(v.restored_from) });
   if (v.source === 'import') return v.file ? t('v.fromImport', { file: v.file }) : t('v.fromImportNoFile');
-  if (v.source === 'agent') return t('v.fromAgent');
+  if (v.source === 'agent') return v.polish ? t('v.fromPolish') : t('v.fromAgent');
   return '';
 }
 
@@ -798,23 +1476,7 @@ async function viewCompare(bid, cid, a, b) {
     if (newer !== (ch.version && ch.version.n)) {} // nothing extra
   }
   main.append(sum);
-  const r = el('div', 'reader');
-  r.dir = 'auto';
-  d.segments.forEach(([op, text], i) => {
-    if (op === '+') { r.append(el('ins', '', text)); return; }
-    if (op === '-') { r.append(el('del', '', text)); return; }
-    const lines = text.split('\n');
-    const first = i === 0, last = i === d.segments.length - 1;
-    const keepHead = first ? 0 : 3, keepTail = last ? 0 : 3;
-    if (lines.length <= keepHead + keepTail + 4) { r.append(document.createTextNode(text)); return; }
-    const head = lines.slice(0, keepHead).join('\n'), tail = lines.slice(lines.length - keepTail).join('\n');
-    const middle = lines.slice(keepHead, lines.length - keepTail).join('\n');
-    if (keepHead) r.append(document.createTextNode(head + '\n'));
-    const hidden = lines.length - keepHead - keepTail;
-    const fold = button(t('cmp.fold', { n: num(hidden) }), 'quiet fold', () => fold.replaceWith(document.createTextNode(middle + (keepTail ? '\n' : ''))));
-    r.append(fold);
-    if (keepTail) r.append(document.createTextNode(tail));
-  });
+  const r = renderDiff(d.segments);
   main.append(r);
   main.append(el('p', 'microcopy', t('cmp.legend')));
   const actions = el('div', 'toolbar');
@@ -824,14 +1486,17 @@ async function viewCompare(bid, cid, a, b) {
 }
 
 // ── Router ───────────────────────────────────────────────────────────────────
-let routing = 0;
 async function route() {
   const my = ++routing;
   if (writer.dirty) await saveNow();
   writer.chapter = null;
+  if (whole.parts.size) { await flushWhole(); whole.parts = new Map(); }
   const h = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
   try {
     if (h[0] === 'library') { sessionStorage.setItem('book-stay-library', '1'); await viewLibrary(); }
+    else if (h[0] === 'b' && h[1] && h[2] === 'all') await viewWhole(h[1]);
+    else if (h[0] === 'b' && h[1] && h[2] === 'review') await viewReview(h[1], h[3]);
+    else if (h[0] === 'b' && h[1] && h[2] === 'history') { if (h[3]) await viewHistoryPoint(h[1], h[3]); else await viewHistory(h[1]); }
     else if (h[0] === 'b' && h[1] && h[2] === 'c' && h[3]) {
       if (h[4] === 'versions') await viewVersions(h[1], h[3]);
       else if (h[4] === 'v' && h[5]) await viewVersion(h[1], h[3], h[5]);

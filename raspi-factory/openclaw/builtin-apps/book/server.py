@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Book: write a book chapter by chapter, with every version kept.
+"""Book: edit and polish a whole book with the owner's agent, every version kept.
 
 Built into every Sudo (sudo-app.sh builtin). Runs as the unprivileged user
 "sudoapps" on 127.0.0.1:$PORT; the dashboard serves it at /apps/book/ behind
@@ -11,6 +11,13 @@ read the book too:
   books/<book>/book.json                      title, chapter order, removed chapters
   books/<book>/chapters/<ch>/meta.json        chapter title and its versions
   books/<book>/chapters/<ch>/v0001.txt ...    the text of each version
+  books/<book>/chapters/<ch>/suggestion.json  the agent's polish, waiting for review
+  books/<book>/checkpoints.json               the whole book at moments worth going back to
+  books/<book>/polish.json                    the polishing run, if one is going
+
+Polishing goes chapter by chapter through the dashboard (/api/apps/polish,
+which hands each passage to the owner's agent). What comes back is only a
+suggestion: the book changes when the owner keeps it.
 
 Nothing is ever deleted. Writing is saved as you type into the current
 version; a new version starts with each writing session (a pause of 20
@@ -28,7 +35,9 @@ import secrets
 import sys
 import threading
 import time
+import urllib.error
 import urllib.parse
+import urllib.request
 import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from xml.etree import ElementTree as ET
@@ -38,6 +47,9 @@ STATIC = os.path.join(HERE, "static")
 DATA = os.environ.get("APP_DATA") or os.path.join(HERE, "data")
 BOOKS = os.path.join(DATA, "books")
 SESSION_GAP = 20 * 60          # a pause this long starts a new version
+DASHBOARD = os.environ.get("SUDO_DASHBOARD", "http://127.0.0.1")
+CHUNK_WORDS = 1500             # one passage per agent turn; long replies drift
+POLISH_HOW = ("light", "smooth", "custom")
 MAX_UPLOAD = 24 * 1024 * 1024
 LOCK = threading.RLock()
 
@@ -276,6 +288,278 @@ def save_writing(bid: str, cid: str, text: str, base, title=None) -> dict:
     return {"version": add_version(bid, meta, text, "edit")}
 
 
+# ── The whole book at a moment (checkpoints) ─────────────────────────────────
+
+def checkpoints_path(bid: str) -> str:
+    return os.path.join(book_dir(bid), "checkpoints.json")
+
+
+def load_checkpoints(bid: str) -> list:
+    return read_json(checkpoints_path(bid), []) or []
+
+
+def checkpoint(bid: str, kind: str, label: str = "") -> dict:
+    """Remember which version every chapter is at, so the whole book can be
+    compared with or taken back to this moment."""
+    book = load_book(bid)
+    vmap = {}
+    for cid in book["chapters"]:
+        try:
+            last = latest(load_chapter(bid, cid))
+        except Bad:
+            continue
+        if last:
+            vmap[cid] = last["n"]
+    cps = load_checkpoints(bid)
+    cp = {"id": new_id(), "created": now(), "kind": kind, "label": clean_title(label)[:80],
+          "chapters": list(book["chapters"]), "map": vmap,
+          "words": sum(version_words(bid, c, n) for c, n in vmap.items())}
+    cps.append(cp)
+    write_json(checkpoints_path(bid), cps)
+    return cp
+
+
+def version_words(bid, cid, n) -> int:
+    try:
+        return find_version(load_chapter(bid, cid), n).get("words", 0)
+    except Bad:
+        return 0
+
+
+def checkpoint_changes(bid: str, cp: dict) -> list:
+    """Chapters that differ between the checkpoint and now."""
+    book = load_book(bid)
+    out = []
+    for cid in book["chapters"]:
+        try:
+            meta = load_chapter(bid, cid)
+        except Bad:
+            continue
+        last = latest(meta)
+        then = cp["map"].get(cid)
+        if then and last and then == last["n"]:
+            continue
+        old = version_text(bid, cid, then) if then else ""
+        new = version_text(bid, cid, last["n"]) if last else ""
+        if old == new:
+            continue
+        d = diff(old, new)
+        out.append({"id": cid, "title": meta.get("title", ""), "then": then, "now": last["n"] if last else 0,
+                    "added": d["added"], "removed": d["removed"]})
+    return out
+
+
+def restore_checkpoint(bid: str, cp: dict) -> int:
+    checkpoint(bid, "before-restore")
+    book = load_book(bid)
+    changed = 0
+    for cid, n in cp["map"].items():
+        if cid not in book["chapters"]:
+            continue
+        meta = load_chapter(bid, cid)
+        text = version_text(bid, cid, n)
+        last = latest(meta)
+        if last and version_text(bid, cid, last["n"]) == text:
+            continue
+        add_version(bid, meta, text, "restore", restored_from=n)
+        changed += 1
+    return changed
+
+
+# ── The agent's polish: suggestions waiting for review ───────────────────────
+
+def suggestion_path(bid: str, cid: str) -> str:
+    return os.path.join(chapter_dir(bid, cid), "suggestion.json")
+
+
+def load_suggestion(bid: str, cid: str):
+    return read_json(suggestion_path(bid, cid))
+
+
+def settle_suggestion(bid: str, cid: str, outcome: str) -> None:
+    """Out of the review list, but kept on disk: nothing is ever deleted."""
+    path = suggestion_path(bid, cid)
+    sug = read_json(path)
+    if not sug:
+        return
+    sug["outcome"], sug["settled"] = outcome, now()
+    write_json(os.path.join(chapter_dir(bid, cid), f"suggestion-{now()}-{outcome}.json"), sug)
+    os.remove(path)
+
+
+def keep_suggestion(bid: str, cid: str):
+    sug = load_suggestion(bid, cid)
+    if not sug:
+        raise Bad(404, "no suggestion")
+    meta = load_chapter(bid, cid)
+    v = add_version(bid, meta, norm_text(sug["text"]), "agent", polish=sug.get("how"))
+    settle_suggestion(bid, cid, "kept")
+    return v
+
+
+def suggestions(bid: str) -> list:
+    book = load_book(bid)
+    out = []
+    for i, cid in enumerate(book["chapters"]):
+        sug = load_suggestion(bid, cid)
+        if not sug:
+            continue
+        meta = load_chapter(bid, cid)
+        last = latest(meta)
+        d = diff(version_text(bid, cid, last["n"]) if last else "", sug["text"])
+        out.append({"id": cid, "title": meta.get("title", ""), "position": i + 1,
+                    "added": d["added"], "removed": d["removed"], "how": sug.get("how"),
+                    "created": sug.get("created"), "edited_since": bool(last and last["n"] != sug.get("base"))})
+    return out
+
+
+# ── Polishing run ────────────────────────────────────────────────────────────
+
+RUNNERS: dict = {}
+
+
+def polish_path(bid: str) -> str:
+    return os.path.join(book_dir(bid), "polish.json")
+
+
+def chunks(text: str) -> list:
+    """Passages of about CHUNK_WORDS words, cut at paragraph ends."""
+    out, cur, n = [], [], 0
+    for para in text.split("\n"):
+        w = words(para)
+        if cur and n + w > CHUNK_WORDS:
+            out.append("\n".join(cur))
+            cur, n = [], 0
+        cur.append(para)
+        n += w
+    if cur:
+        out.append("\n".join(cur))
+    return out
+
+
+def ask_agent(text: str, how: str, note: str, session: str = "") -> str:
+    body = json.dumps({"text": text, "how": how, "note": note, "session": session}).encode()
+    req = urllib.request.Request(DASHBOARD + "/api/apps/polish", data=body, method="POST",
+                                 headers={"Content-Type": "application/json", "X-Sudo-App": "book"})
+    try:
+        with urllib.request.urlopen(req, timeout=960) as r:
+            data = json.loads(r.read().decode() or "{}")
+    except urllib.error.HTTPError as err:
+        try:
+            data = json.loads(err.read().decode() or "{}")
+        except ValueError:
+            data = {}
+        raise RuntimeError(data.get("error") or f"http {err.code}")
+    except (urllib.error.URLError, OSError) as err:
+        raise RuntimeError(f"agent unreachable: {err}")
+    if not data.get("text"):
+        raise RuntimeError(data.get("error") or "empty")
+    return data["text"]
+
+
+def run_polish(bid: str) -> None:
+    while True:
+        with LOCK:
+            job = read_json(polish_path(bid))
+            if not job or job.get("state") != "running":
+                RUNNERS.pop(bid, None)
+                return
+            todo = [c for c in job["chapters"] if c not in job["done"] and c not in job["failed"]]
+            if not todo:
+                job["state"], job["finished"] = "done", now()
+                job.pop("current", None)
+                write_json(polish_path(bid), job)
+                RUNNERS.pop(bid, None)
+                return
+            cid = todo[0]
+            job["current"] = cid
+            write_json(polish_path(bid), job)
+            try:
+                meta = load_chapter(bid, cid)
+            except Bad:
+                job["failed"][cid] = "missing"
+                write_json(polish_path(bid), job)
+                continue
+            last = latest(meta)
+            text = version_text(bid, cid, last["n"]) if last else ""
+            base = last["n"] if last else 0
+        reason = ""
+        out = []
+        for piece in chunks(text):
+            if not piece.strip():
+                out.append(piece)
+                continue
+            try:
+                got = norm_text(ask_agent(piece, job["how"], job.get("note", ""),
+                                          f"{job['id']}-{cid}")).strip("\n")
+            except RuntimeError as err:
+                reason = str(err)[:300]
+                break
+            lead = piece[:len(piece) - len(piece.lstrip("\n"))]
+            out.append(lead + got)
+        with LOCK:
+            job = read_json(polish_path(bid)) or job
+            if job.get("state") != "running":
+                RUNNERS.pop(bid, None)
+                return
+            if reason:
+                job["failed"][cid] = reason
+                # Out of credit or no agent: the rest would fail the same way.
+                if any(k in reason.lower() for k in ("credit", "no-agent", "not configured", "unreachable")):
+                    job["state"], job["finished"] = "stopped", now()
+                    job["stop_reason"] = reason
+            else:
+                new = "\n".join(out)
+                if new.strip() != text.strip():
+                    write_json(suggestion_path(bid, cid), {"text": new, "base": base, "how": job["how"],
+                                                         "note": job.get("note", ""), "created": now(),
+                                                         "job": job["id"]})
+                job["done"].append(cid)
+            job.pop("current", None)
+            write_json(polish_path(bid), job)
+
+
+def start_runner(bid: str) -> None:
+    if bid in RUNNERS and RUNNERS[bid].is_alive():
+        return
+    t = threading.Thread(target=run_polish, args=(bid,), daemon=True)
+    RUNNERS[bid] = t
+    t.start()
+
+
+def resume_runs() -> None:
+    try:
+        names = os.listdir(BOOKS)
+    except OSError:
+        return
+    for bid in names:
+        if ID_RE.match(bid) and (read_json(os.path.join(BOOKS, bid, "polish.json")) or {}).get("state") == "running":
+            start_runner(bid)
+
+
+def polish_status(bid: str):
+    job = read_json(polish_path(bid))
+    if not job:
+        return None
+    out = {k: job.get(k) for k in ("id", "state", "how", "note", "started", "finished", "current", "stop_reason")}
+    out.update(total=len(job["chapters"]), done=len(job["done"]), failed=len(job["failed"]))
+    return out
+
+
+# ── Books the owner already sent their agent ─────────────────────────────────
+
+def imported_docs() -> list:
+    return read_json(os.path.join(DATA, "imported-documents.json"), []) or []
+
+
+def mark_imported(doc: str) -> None:
+    if doc and re.fullmatch(r"[a-f0-9]{8,40}", doc):
+        docs = imported_docs()
+        if doc not in docs:
+            docs.append(doc)
+            write_json(os.path.join(DATA, "imported-documents.json"), docs)
+
+
 # ── Comparing versions ───────────────────────────────────────────────────────
 
 TOKEN_RE = re.compile(r"\s+|[぀-ヿ㐀-鿿豈-﫿]|[^\s぀-ヿ㐀-鿿豈-﫿]+")
@@ -482,7 +766,7 @@ def plan_import(book, chapters: list) -> list:
     return plan
 
 
-def do_import(data: bytes, name: str, bid: str, commit: bool, title: str, untitled: str = "") -> dict:
+def do_import(data: bytes, name: str, bid: str, commit: bool, title: str, untitled: str = "", doc: str = "") -> dict:
     found_title, chapters = parse_upload(data, name)
     with LOCK:
         book = load_book(bid) if bid else None
@@ -507,6 +791,8 @@ def do_import(data: bytes, name: str, bid: str, commit: bool, title: str, untitl
                 create_chapter(book, ctitle or fallback, text, "import",
                                file=os.path.basename(name or "")[:120])
                 book = load_book(book["id"])
+        checkpoint(book["id"], "import", os.path.basename(name or "")[:80])
+        mark_imported(doc)
         result["book"] = book["id"]
         return result
 
@@ -645,7 +931,7 @@ class Handler(BaseHTTPRequestHandler):
         p = parts[1:]
         with LOCK:
             if p == ["books"] and m == "GET":
-                return self.json({"books": list_books()})
+                return self.json({"books": list_books(), "imported_documents": imported_docs()})
             if p == ["books"] and m == "POST":
                 b = create_book(self.body_json().get("title"))
                 return self.json(book_summary(b))
@@ -655,7 +941,7 @@ class Handler(BaseHTTPRequestHandler):
                     raise Bad(400, "empty")
                 return self.json(do_import(data, q.get("name", ""), q.get("book", ""),
                                            q.get("commit") == "1", q.get("title", ""),
-                                           q.get("untitled", "")[:60]))
+                                           q.get("untitled", "")[:60], q.get("doc", "")))
             if len(p) >= 2 and p[0] == "books":
                 return self.book_route(p[1], p[2:], m, q)
         raise Bad(404, "not found")
@@ -666,6 +952,9 @@ class Handler(BaseHTTPRequestHandler):
             if m == "GET":
                 s = book_summary(book)
                 s["removed"] = removed_summary(book)
+                s["suggestions"] = len([c for c in book["chapters"] if os.path.exists(suggestion_path(bid, c))])
+                s["polish"] = polish_status(bid)
+                s["checkpoints"] = len(load_checkpoints(bid))
                 return self.json(s)
             if m in ("PATCH", "POST"):
                 body = self.body_json()
@@ -673,6 +962,75 @@ class Handler(BaseHTTPRequestHandler):
                     book["title"] = clean_title(body["title"], book["title"])
                 save_book(book)
                 return self.json(book_summary(book))
+        if p == ["text"] and m == "GET":
+            # The whole book in one go, for reading and editing it as one.
+            book = load_book(bid)
+            out = []
+            for cid in book["chapters"]:
+                try:
+                    meta = load_chapter(bid, cid)
+                except Bad:
+                    continue
+                last = latest(meta)
+                out.append({"id": cid, "title": meta.get("title", ""),
+                            "text": version_text(bid, cid, last["n"]) if last else "",
+                            "version": last["n"] if last else None,
+                            "suggestion": os.path.exists(suggestion_path(bid, cid))})
+            return self.json({"title": book["title"], "chapters": out})
+        if p == ["polish"] and m == "GET":
+            return self.json({"polish": polish_status(bid)})
+        if p == ["polish"] and m == "POST":
+            body = self.body_json()
+            how = body.get("how") if body.get("how") in POLISH_HOW else "light"
+            note = str(body.get("note") or "").strip()[:1200]
+            if how == "custom" and not note:
+                raise Bad(400, "note")
+            book = load_book(bid)
+            want = body.get("chapters")
+            chapters = [c for c in book["chapters"] if not want or c in want]
+            if not chapters:
+                raise Bad(400, "no chapters")
+            job = read_json(polish_path(bid))
+            if job and job.get("state") == "running":
+                raise Bad(409, "running")
+            checkpoint(bid, "polish")
+            job = {"id": new_id(), "state": "running", "how": how, "note": note, "chapters": chapters,
+                   "done": [], "failed": {}, "started": now()}
+            write_json(polish_path(bid), job)
+            start_runner(bid)
+            return self.json({"polish": polish_status(bid)})
+        if p == ["polish", "stop"] and m == "POST":
+            job = read_json(polish_path(bid))
+            if job and job.get("state") == "running":
+                job["state"], job["finished"] = "stopped", now()
+                write_json(polish_path(bid), job)
+            return self.json({"polish": polish_status(bid)})
+        if p == ["suggestions"] and m == "GET":
+            return self.json({"suggestions": suggestions(bid)})
+        if p == ["suggestions", "keep-all"] and m == "POST":
+            checkpoint(bid, "before-keep")
+            kept = 0
+            for c in load_book(bid)["chapters"]:
+                if os.path.exists(suggestion_path(bid, c)):
+                    keep_suggestion(bid, c)
+                    kept += 1
+            return self.json({"kept": kept})
+        if p == ["checkpoints"] and m == "GET":
+            cps = load_checkpoints(bid)
+            return self.json({"checkpoints": [{k: c.get(k) for k in ("id", "created", "kind", "label", "words")}
+                                              for c in reversed(cps)]})
+        if p == ["checkpoints"] and m == "POST":
+            cp = checkpoint(bid, "manual", self.body_json().get("label", ""))
+            return self.json({"id": cp["id"]})
+        if len(p) >= 2 and p[0] == "checkpoints":
+            cp = next((c for c in load_checkpoints(bid) if c["id"] == p[1]), None)
+            if not cp:
+                raise Bad(404, "no such checkpoint")
+            if len(p) == 2 and m == "GET":
+                return self.json({"checkpoint": {k: cp.get(k) for k in ("id", "created", "kind", "label", "words")},
+                                  "changes": checkpoint_changes(bid, cp)})
+            if p[2:] == ["restore"] and m == "POST":
+                return self.json({"changed": restore_checkpoint(bid, cp)})
         if p == ["chapters"] and m == "POST":
             body = self.body_json()
             meta = create_chapter(load_book(bid), body.get("title"), body.get("text", ""))
@@ -734,6 +1092,21 @@ class Handler(BaseHTTPRequestHandler):
             source = "agent" if q.get("source", "agent") == "agent" else "edit"
             v = add_version(bid, meta, norm_text(text), source, label=clean_title(q.get("label", ""))[:80])
             return self.json({"version": v})
+        if p == ["suggestion"] and m == "GET":
+            sug = load_suggestion(bid, cid)
+            if not sug:
+                raise Bad(404, "no suggestion")
+            meta = load_chapter(bid, cid)
+            last = latest(meta)
+            out = diff(version_text(bid, cid, last["n"]) if last else "", sug["text"])
+            out.update(title=meta.get("title", ""), how=sug.get("how"), created=sug.get("created"),
+                       edited_since=bool(last and last["n"] != sug.get("base")))
+            return self.json(out)
+        if p == ["suggestion", "keep"] and m == "POST":
+            return self.json({"version": keep_suggestion(bid, cid)})
+        if p == ["suggestion", "leave"] and m == "POST":
+            settle_suggestion(bid, cid, "left")
+            return self.json({"ok": True})
         if p == ["title"] and m == "POST":
             meta = load_chapter(bid, cid)
             meta["title"] = clean_title(self.body_json().get("title"), meta["title"])
@@ -812,6 +1185,7 @@ def main():
         write_atomic(readme, __doc__.split("\n\n", 2)[2] if __doc__ else "")
     host = os.environ.get("HOST", "127.0.0.1")
     port = int(os.environ.get("PORT", "9100"))
+    resume_runs()
     srv = ThreadingHTTPServer((host, port), Handler)
     srv.daemon_threads = True
     print(f"Book on {host}:{port}, data in {DATA}", flush=True)

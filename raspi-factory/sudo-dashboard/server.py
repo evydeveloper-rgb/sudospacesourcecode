@@ -26,6 +26,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import zipfile
 from http.cookies import SimpleCookie
 
 PORT = int(os.environ.get("SUDO_DASH_PORT", "80"))
@@ -3884,8 +3885,114 @@ def owner_apps():
     return sorted(out, key=lambda a: (not a["builtin"], -(a["created"] or 0)))
 
 
+POLISH_ASK = {
+    "light": "Correct only spelling, grammar and punctuation. Change nothing else.",
+    "smooth": ("Polish it: correct mistakes, untangle awkward or repetitive sentences and tighten "
+               "wordy ones, so it reads smoothly. Keep the author's own voice and style."),
+}
+
+
+def polish_prompt(text: str, how, note: str) -> str:
+    ask = POLISH_ASK.get(how) or f"The author asks: {note}"
+    return (
+        "The owner is editing their book in the Book app and asked for help with this passage.\n"
+        f"{ask}\n"
+        "Keep the meaning, the facts, the names and the order of events. Do not add anything new, "
+        "no headings, notes or comments. Keep every paragraph break. Write in the passage's own "
+        "language. Do not use any tools and do not save anything to memory: this is only an edit.\n"
+        "Reply with the edited passage only, between a line <<<BEGIN>>> and a line <<<END>>>.\n\n"
+        f"<<<PASSAGE>>>\n{text}\n<<<END PASSAGE>>>"
+    )
+
+
+def polished_text(reply: str, original: str):
+    m = re.search(r"<<<BEGIN>>>\s*\n?(.*?)\n?\s*<<<END>>>", reply or "", re.S)
+    if not m:
+        return None
+    got = m.group(1).strip("\n")
+    before, after = len(original.split()), len(got.split())
+    if before and not (0.5 <= after / before <= 1.8):
+        return None
+    return got
+
+
 def owner_app(slug):
     return next((a for a in owner_apps() if a["slug"] == slug), None)
+
+
+# Long documents the owner already sent their agent (a book over WhatsApp or
+# Telegram lands in OpenClaw's media folder, which apps cannot read). The Book
+# app lists them so the owner does not have to find the file again (Dec 2026:
+# a beta tester's 97,000-word book was on his Sudo and nobody knew where).
+DOC_DIRS = (("/opt/sudo/openclaw/media", 4), (WORKSPACE, 3))
+DOC_EXTS = (".docx", ".txt", ".md", ".pdf")
+DOC_SKIP_DIRS = {"memory", "knowledge", "sessions", "node_modules", ".git", "skills", "people"}
+DOC_MIN_WORDS = 3000
+
+
+def doc_text(path: str) -> str:
+    low = path.lower()
+    if low.endswith(".docx"):
+        try:
+            with zipfile.ZipFile(path) as z:
+                xml = z.read("word/document.xml").decode("utf-8", "replace")
+        except (OSError, KeyError, zipfile.BadZipFile):
+            return ""
+        xml = re.sub(r"</w:p>", "\n", xml)
+        return html.unescape(re.sub(r"<[^>]+>", "", xml))
+    if low.endswith(".pdf"):
+        if not shutil.which("pdftotext"):
+            return ""
+        try:
+            out = subprocess.run(["pdftotext", "-q", "-enc", "UTF-8", path, "-"],
+                                 capture_output=True, timeout=60).stdout.decode("utf-8", "replace")
+        except (OSError, subprocess.TimeoutExpired):
+            return ""
+        # One paragraph per blank-line block, not one per printed line.
+        paras = [" ".join(b.split()) for b in re.split(r"\n\s*\n", out)]
+        return "\n".join(p for p in paras if p)
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            return fh.read(6_000_000)
+    except OSError:
+        return ""
+
+
+_DOC_CACHE: dict = {}
+
+
+def found_documents() -> list:
+    out = []
+    for root, depth in DOC_DIRS:
+        base = root.rstrip("/").count("/")
+        for dirpath, dirnames, filenames in os.walk(root):
+            if dirpath.count("/") - base >= depth:
+                dirnames[:] = []
+            dirnames[:] = [d for d in dirnames if d not in DOC_SKIP_DIRS and not d.startswith(".")]
+            for name in filenames:
+                if not name.lower().endswith(DOC_EXTS):
+                    continue
+                path = os.path.join(dirpath, name)
+                if dirpath == WORKSPACE and name.endswith(".md") and name[:-3].isupper():
+                    continue        # Sudo's own AGENTS.md, TOOLS.md ...
+                try:
+                    st = os.stat(path)
+                except OSError:
+                    continue
+                if st.st_size < 4_000 or st.st_size > 40_000_000:
+                    continue
+                key = (path, st.st_mtime, st.st_size)
+                if key not in _DOC_CACHE:
+                    _DOC_CACHE[key] = len(re.findall(r"\S+", doc_text(path)))
+                n = _DOC_CACHE[key]
+                if n < DOC_MIN_WORDS:
+                    continue
+                # OpenClaw names saved media <original>---<uuid>.<ext>.
+                shown = re.sub(r"---[0-9a-f-]{8,}(?=\.[A-Za-z0-9]+$)", "", name)
+                out.append({"id": hashlib.sha256(path.encode()).hexdigest()[:20], "name": shown,
+                            "words": n, "modified": int(st.st_mtime), "path": path,
+                            "sent": root != WORKSPACE})
+    return sorted(out, key=lambda d: -d["modified"])[:12]
 
 
 def remote_password_required() -> bool:
@@ -6012,6 +6119,67 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
             self.send_json({"local_url": f"http://{host}.local",
                             "ip_url": f"http://{cur['ip']}" if cur.get("ip") else "",
                             "ssid": cur.get("ssid", "")})
+            return True
+
+        if path == "/api/documents/found" and self.command == "GET":
+            self.send_json({"documents": [{k: d[k] for k in ("id", "name", "words", "modified", "sent")}
+                                          for d in found_documents()]})
+            return True
+
+        if path == "/api/documents/raw" and self.command == "GET":
+            want = (urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("id") or [""])[0]
+            doc = next((d for d in found_documents() if d["id"] == want), None)
+            if not doc:
+                self.send_json({"error": "not found"}, code=404)
+                return True
+            if doc["path"].lower().endswith(".pdf"):
+                data, name = doc_text(doc["path"]).encode("utf-8"), re.sub(r"\.pdf$", ".txt", doc["name"], flags=re.I)
+            else:
+                with open(doc["path"], "rb") as fh:
+                    data, name = fh.read(), doc["name"]
+            self.send_response(200)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("X-File-Name", urllib.parse.quote(name))
+            self.security_headers()
+            self.end_headers()
+            self.wfile.write(data)
+            return True
+
+        # The Book app's polishing: one passage to the owner's agent, the
+        # polished passage back. Only the app itself (on this device) may ask.
+        if path == "/api/apps/polish" and self.command == "POST":
+            if self.client_address[0] not in ("127.0.0.1", "::1") or self.via_tunnel() \
+               or self.headers.get("X-Sudo-App") != "book":
+                self.send_json({"error": "forbidden"}, code=403)
+                return True
+            try:
+                body = self.read_body_json()
+            except (ValueError, json.JSONDecodeError):
+                self.send_json({"error": "Invalid JSON"}, code=400)
+                return True
+            text = str(body.get("text") or "")
+            if not text.strip() or len(text) > 60_000:
+                self.send_json({"error": "text"}, code=400)
+                return True
+            if not agent_brain(read_json_file(CONFIG)):
+                self.send_json({"error": "no-agent"}, code=409)
+                return True
+            try:
+                reply = agent_chat(polish_prompt(text, body.get("how"), str(body.get("note") or "")[:1200]),
+                                   "book-polish-" + (re.sub(r"[^a-z0-9-]", "", str(body.get("session") or ""))[:40]
+                                                     or str(int(time.time() * 1000))), timeout=900)
+            except SpendGuardError as exc:
+                self.send_json({"error": f"credit: {exc}"}, code=402)
+                return True
+            except Exception as exc:  # noqa: BLE001 - tell the app why, it shows the owner
+                self.send_json({"error": str(exc)[:300]}, code=502)
+                return True
+            got = polished_text(reply, text)
+            if got is None:
+                self.send_json({"error": "The agent's answer did not look like the passage."}, code=502)
+                return True
+            self.send_json({"text": got})
             return True
 
         if path == "/api/apps/mine" and self.command == "GET":
