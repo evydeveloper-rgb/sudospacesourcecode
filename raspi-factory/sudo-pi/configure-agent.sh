@@ -27,6 +27,9 @@ fi
 if [ -x /usr/local/bin/sudo-app.sh ]; then
   /usr/local/bin/sudo-app.sh builtin || echo "built-in apps reported an issue"
 fi
+# Whether Claude Code is signed in to the owner's Claude plan, for the
+# agent's notes (configure-openclaw.sh) and the dashboard.
+[ -x /usr/local/bin/sudo-claude-login.sh ] && /usr/local/bin/sudo-claude-login.sh status >/dev/null 2>&1 || true
 
 python3 << 'PY'
 import json, os, pathlib

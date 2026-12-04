@@ -396,6 +396,34 @@
             <button id="cloud-nudge-dismiss" type="button" aria-label="Dismiss" data-i18n-attr="aria-label:hint.dismiss">×</button>
           </div>
         </div>
+        <div class="claude-nudge" id="claude-nudge" hidden>
+          <div class="claude-nudge-row">
+            <span class="claude-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4"/></svg></span>
+            <div class="claude-nudge-text">
+              <strong data-i18n="cl.title">Have Claude Pro or Max?</strong>
+              <small data-i18n="cl.text">Connect it and your agent builds apps with Claude Code on your plan. That saves your Sudo credit.</small>
+            </div>
+            <div class="cloud-nudge-actions">
+              <button id="claude-nudge-go" type="button" data-i18n="cl.connect">Connect Claude</button>
+              <button id="claude-nudge-dismiss" type="button" aria-label="Dismiss" data-i18n-attr="aria-label:hint.dismiss">×</button>
+            </div>
+          </div>
+          <div class="claude-flow" id="claude-flow" hidden>
+            <p class="claude-wait" id="claude-wait" hidden></p>
+            <div id="claude-steps" hidden>
+              <p class="bc-step"><b>1</b><span data-i18n="cl.step1">Sign in to Claude:</span></p>
+              <a class="soft-button claude-open" id="claude-open" target="_blank" rel="noopener" href="#" data-i18n="cl.open">Open claude.com</a>
+              <p class="bc-step"><b>2</b><span data-i18n="cl.step2">Claude then shows a code. Copy it and paste it here:</span></p>
+              <div class="claude-code-row">
+                <input id="claude-code" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" dir="ltr" aria-label="Code from Claude" data-i18n-attr="aria-label:cl.codeLabel">
+                <button class="primary-button" id="claude-code-send" type="button" data-i18n="cl.finish">Connect</button>
+              </div>
+            </div>
+            <p class="form-status" id="claude-status" role="status"></p>
+            <button class="ghost-button" id="claude-cancel" type="button" data-i18n="bc.cancel">Cancel</button>
+            <p class="microcopy" data-i18n="cl.note">Your Claude sign-in stays in Claude Code on this device. Sudo never sees it.</p>
+          </div>
+        </div>
         <div class="chat-tabs" id="chat-tabs" role="tablist">
           <button type="button" role="tab" class="chat-tab on" id="chat-tab-main" aria-selected="true"><span id="chat-tab-main-name">sudo</span></button>
           <button type="button" role="tab" class="chat-tab" id="chat-tab-local" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span data-i18n="lc.tab">On this device</span></button>
@@ -2410,6 +2438,9 @@
                   <p class="key-state" id="devtools-cmd-ssh">ssh …</p>
                   <p class="key-state">claude</p>
                 </div>
+
+                <p class="microcopy" id="claude-plan-state" hidden></p>
+                <button class="soft-button" id="claude-settings-connect" type="button" hidden data-i18n="cl.settingsConnect">Connect your Claude plan</button>
 
                 <div class="label-row"><span class="label-text">Codex</span></div>
                 <p class="microcopy" style="margin-top:0" data-i18n="set.ssh.openaiSTerminalAssistant">OpenAI's terminal assistant. Same idea, different provider — you can have both.</p>
@@ -7165,6 +7196,113 @@
       box.hidden = !(status.profile_done && onLocal && !dismissed);
     }
 
+    // "Connect your Claude plan": Claude Code's own sign-in on this device,
+    // so app builds run on the owner's Claude plan instead of Sudo credit.
+    // Shown in Chat once the agent is set up, until connected or dismissed.
+    let claudeTimer = null, claudeOpen = false;
+    function renderClaudeNudge(status) {
+      const box = $('claude-nudge');
+      if (!box) return;
+      const cc = status.claude_code || {};
+      const onCloud = !status.answering_with || status.answering_with.where !== 'local';
+      const show = cc.available && !cc.signed_in && (claudeOpen || (!cc.dismissed && status.profile_done
+                   && status.agent_ready && onCloud));
+      box.hidden = !show;
+      const st = $('claude-plan-state'), btn = $('claude-settings-connect');
+      if (st && btn) {
+        st.hidden = !cc.signed_in;
+        st.textContent = cc.signed_in ? t('cl.connectedSettings', { plan: planName(cc.plan) }) : '';
+        btn.hidden = !cc.available || !!cc.signed_in;
+      }
+    }
+    function planName(plan) {
+      return plan ? 'Claude ' + plan.charAt(0).toUpperCase() + plan.slice(1) : 'Claude';
+    }
+    function claudeFlowStop() {
+      clearInterval(claudeTimer); claudeTimer = null;
+    }
+    async function startClaudeConnect() {
+      claudeOpen = true;
+      $('claude-nudge').hidden = false;
+      $('claude-flow').hidden = false;
+      $('claude-steps').hidden = true;
+      $('claude-nudge-go').hidden = true;
+      $('claude-status').textContent = '';
+      const wait = $('claude-wait');
+      wait.hidden = false; wait.textContent = t('common.checking');
+      try {
+        await api('/api/claude/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      } catch (error) { wait.textContent = error.message; return; }
+      claudeFlowStop();
+      const until = Date.now() + 20 * 60 * 1000;
+      claudeTimer = setInterval(async () => {
+        if (Date.now() > until) { claudeFlowStop(); $('claude-status').textContent = t('cl.expired'); return; }
+        let r;
+        try { r = await api('/api/claude/state', {}, 8000); } catch (_) { return; }
+        if (r.login === 'installing' || r.login === 'starting') {
+          wait.hidden = false;
+          wait.textContent = r.login === 'installing' ? t('cl.installing') : t('common.checking');
+        } else if (r.login === 'waiting' && r.url) {
+          wait.hidden = true;
+          if ($('claude-steps').hidden) {
+            $('claude-steps').hidden = false;
+            $('claude-open').href = r.url;
+          }
+        } else if (r.login === 'checking') {
+          $('claude-status').textContent = t('common.checking');
+        } else if (r.login === 'ok' || r.signed_in) {
+          claudeFlowStop();
+          claudeOpen = false;
+          $('claude-steps').hidden = true;
+          wait.hidden = false;
+          wait.textContent = t('cl.done', { plan: planName(r.plan) });
+          $('claude-status').textContent = '';
+          $('claude-cancel').hidden = true;
+          await refreshStatusQuiet();
+          setTimeout(() => { $('claude-nudge').hidden = true; resetClaudeFlow(); }, 6000);
+        } else if (r.login === 'failed' || r.login === 'install-failed') {
+          claudeFlowStop();
+          $('claude-steps').hidden = true;
+          wait.hidden = true;
+          $('claude-status').textContent = r.login === 'install-failed' ? t('cl.installFailed') : t('cl.failed');
+          $('claude-nudge-go').hidden = false;
+        }
+      }, 2000);
+    }
+    function resetClaudeFlow() {
+      $('claude-flow').hidden = true;
+      $('claude-nudge-go').hidden = false;
+      $('claude-cancel').hidden = false;
+      $('claude-code').value = '';
+    }
+    async function sendClaudeCode() {
+      const code = $('claude-code').value.trim();
+      if (!code) { $('claude-code').focus(); return; }
+      $('claude-code-send').disabled = true;
+      $('claude-status').textContent = t('common.checking');
+      try {
+        await api('/api/claude/code', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                                        body: JSON.stringify({ code }) });
+      } catch (error) {
+        $('claude-status').textContent = t('cl.badCode');
+      }
+      $('claude-code-send').disabled = false;
+    }
+    async function cancelClaudeConnect() {
+      claudeFlowStop();
+      claudeOpen = false;
+      resetClaudeFlow();
+      try { await api('/api/claude/cancel', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); } catch (_) {}
+      if (state.status) renderClaudeNudge(state.status);
+    }
+    async function dismissClaudeNudge() {
+      $('claude-nudge').hidden = true;
+      try {
+        await api('/api/claude/dismiss', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"dismissed": true}' });
+        await refreshStatusQuiet();
+      } catch (_) {}
+    }
+
     function dismissCloudNudge() {
       $('cloud-nudge').hidden = true;
       try { localStorage.setItem('sudo-cloud-nudge', 'dismissed'); } catch (_) {}
@@ -9459,6 +9597,7 @@
       renderLocalModel(status.local_model);
       renderReadiness(status);
       renderCloudNudge(status);
+      renderClaudeNudge(status);
       renderUpdate(status.update);
       renderWhatsappSummary(status);
       renderSetupGuide();
@@ -10020,6 +10159,12 @@
       openSettingPage('providers-setting');
     });
     $('cloud-nudge-dismiss').addEventListener('click', dismissCloudNudge);
+    $('claude-nudge-go').addEventListener('click', startClaudeConnect);
+    $('claude-nudge-dismiss').addEventListener('click', dismissClaudeNudge);
+    $('claude-code-send').addEventListener('click', sendClaudeCode);
+    $('claude-code').addEventListener('keydown', e => { if (e.key === 'Enter') sendClaudeCode(); });
+    $('claude-cancel').addEventListener('click', cancelClaudeConnect);
+    $('claude-settings-connect').addEventListener('click', () => { setTab('chat'); startClaudeConnect(); });
     $('update-check').addEventListener('click', () => runUpdate(true));
     $('update-auto').addEventListener('change', toggleAutoUpdate);
     $('update-apply').addEventListener('click', () => runUpdate(false));

@@ -625,6 +625,45 @@ CG_CODE_RE = re.compile(r"\b([A-Z0-9]{4}-[A-Z0-9]{4,5})\b")
 CG_URL_RE = re.compile(r"https://auth\.openai\.com/[A-Za-z0-9/_?=&.-]*")
 
 
+# "Connect your Claude plan": Claude Code's own sign-in, run on the device
+# (claude-login.sh). Sudo only shows Claude's link and passes the code on.
+CL_SCRIPT = "/usr/local/bin/sudo-claude-login.sh"
+CL_OUT = "/var/lib/sudo-claude-login/out"
+CL_STATUS = "/var/lib/sudo-claude-login.status"
+CL_CODE = "/var/lib/sudo-claude-login.code"
+CL_AUTH = "/var/lib/sudo-claude-auth.json"
+CL_URL_RE = re.compile(r"https://claude\.(?:com|ai)/\S*oauth/authorize\?\S+")
+_CL_CHECKED = {"at": 0.0}
+
+
+def claude_code_state(refresh=False) -> dict:
+    auth = read_json_file(CL_AUTH, {}) or {}
+    # The dashboard cannot look into the owner's home itself; ask the helper
+    # now and then (a sign-in made from a terminal shows up too).
+    if os.path.isfile(CL_SCRIPT) and (refresh or time.time() - max(_CL_CHECKED["at"], auth.get("checked") or 0) > 600):
+        _CL_CHECKED["at"] = time.time()
+        try:
+            run_privileged(f"sudo-claude-status-{int(time.time() * 1000)}", CL_SCRIPT, "status", wait=False, timeout=20)
+        except Exception:  # noqa: BLE001
+            pass
+    cfg = read_json_file(CONFIG)
+    login = (read_text(CL_STATUS) or "").strip() or "idle"
+    out = {"installed": bool(auth.get("installed")), "signed_in": bool(auth.get("signed_in")),
+           "plan": auth.get("plan") or "", "login": login, "available": os.path.isfile(CL_SCRIPT),
+           "dismissed": bool(cfg.get("claude_nudge_dismissed"))}
+    if login == "waiting":
+        try:
+            with open(CL_OUT, "rb") as f:
+                raw = re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", f.read().decode("utf-8", "replace"))
+        except OSError:
+            raw = ""
+        m = CL_URL_RE.search(raw)
+        out["url"] = m.group(0) if m else None
+    if login == "installing":
+        out["install"] = devtools_state("claude").get("message") or ""
+    return out
+
+
 def chatgpt_state():
     status = (read_text(CG_STATUS) or "").strip()
     out = {"state": status or "idle"}
@@ -2139,6 +2178,7 @@ def setup_status(include_sensitive=False):
         "has_own_key": bool(cfg.get("user_openrouter_key")),
         "credit": credit_state(refresh=False),
         "chatgpt": {"signed_in": bool(cfg.get("chatgpt_signed_in")), "in_use": cfg.get("brain") == "chatgpt"},
+        "claude_code": {k: v for k, v in claude_code_state().items() if k in ("installed", "signed_in", "plan", "available", "dismissed")},
         # Names and numbers swapped for stand-ins before the cloud sees them
         # (sudo-privacy-relay.py). Covers OpenRouter and DeepSeek brains.
         "privacy_scrub": cfg.get("privacy_scrub", True) is not False,
@@ -6730,6 +6770,58 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
             self.send_json({"ok": True, "claimed_usd": out.get("claimed_usd", 0),
                             "credit": credit_state(refresh=False),
                             **setup_status(include_sensitive=False)})
+            return True
+
+        if path == "/api/claude/state" and self.command == "GET":
+            self.send_json(claude_code_state())
+            return True
+
+        if path == "/api/claude/start" and self.command == "POST":
+            if not os.path.isfile(CL_SCRIPT):
+                self.send_json({"error": "Update sudo first"}, code=400)
+                return True
+            try:
+                with open(CL_STATUS, "w") as f:
+                    f.write("starting")
+                run_privileged(f"sudo-claude-login-{int(time.time() * 1000)}", CL_SCRIPT, "start", wait=False, timeout=20)
+            except Exception as exc:          # noqa: BLE001
+                self.send_json({"error": f"Could not start the sign-in: {exc}"}, code=500)
+                return True
+            self.send_json({"ok": True})
+            return True
+
+        if path == "/api/claude/code" and self.command == "POST":
+            try:
+                body = self.read_body_json()
+            except (ValueError, json.JSONDecodeError):
+                body = {}
+            code = re.sub(r"\s+", "", str(body.get("code") or ""))
+            if not re.fullmatch(r"[A-Za-z0-9#_.~-]{8,400}", code):
+                self.send_json({"error": "code"}, code=400)
+                return True
+            # Through a file, not the command line: the code is a sign-in.
+            fd = os.open(CL_CODE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w") as f:
+                f.write(code)
+            run_privileged(f"sudo-claude-code-{int(time.time() * 1000)}", CL_SCRIPT, "code", wait=True, timeout=20)
+            self.send_json({"ok": True})
+            return True
+
+        if path == "/api/claude/cancel" and self.command == "POST":
+            if os.path.isfile(CL_SCRIPT):
+                run_privileged(f"sudo-claude-login-{int(time.time() * 1000)}", CL_SCRIPT, "cancel", wait=False, timeout=20)
+            self.send_json({"ok": True})
+            return True
+
+        if path == "/api/claude/dismiss" and self.command == "POST":
+            try:
+                body = self.read_body_json()
+            except (ValueError, json.JSONDecodeError):
+                body = {}
+            cfg = read_json_file(CONFIG)
+            cfg["claude_nudge_dismissed"] = bool(body.get("dismissed", True))
+            write_json_file(CONFIG, cfg)
+            self.send_json({"ok": True})
             return True
 
         if path == "/api/chatgpt/start" and self.command == "POST":

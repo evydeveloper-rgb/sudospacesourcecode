@@ -1034,20 +1034,39 @@ try:
                                    "/usr/local/bin/claude", "/usr/bin/claude") if os.path.exists(p)), "")
 except KeyError:
     dev, claude_bin = None, ""
-if dev and os.path.exists(claude_bin):
+try:
+    claude_auth = json.load(open("/var/lib/sudo-claude-auth.json", encoding="utf-8"))
+except (OSError, ValueError):
+    claude_auth = {}
+if dev and os.path.exists(claude_bin) and claude_auth.get("signed_in"):
+    plan = (claude_auth.get("plan") or "").capitalize()
+    tools_md += [
+        f"## Claude Code, on {owner}'s Claude plan",
+        "",
+        f"- Claude Code is signed in to {owner}'s own Claude{' ' + plan if plan else ''} plan. It is "
+        f"paid by that plan, not by Sudo credit, so hand every coding job to it: building or "
+        "changing an app, a page or a script, or fixing something on this device. Use the `exec` "
+        f"tool: `cd <folder> && sudo -u {dev.pw_name} -H {claude_bin} -p \"<the whole task: what "
+        "to build, where, and what done looks like>\" --model sonnet --permission-mode acceptEdits`. "
+        f"Sonnet is the right model for nearly everything; use opus only if {owner} asks for it.",
+        f"- For an app of {owner}'s own: `sudo-app.sh new` first (its folder is open to Claude Code), "
+        "have Claude Code write the code there with the rules from \"Building an app for the owner\" "
+        "in the task, then run `sudo-app.sh start <slug>` and check it yourself.",
+        f"- It can take a few minutes. Tell {owner} you started it, then report what it changed "
+        "(and send a picture when it built something visual).",
+        f"- If it says it hit a usage limit or is not signed in, tell {owner} in one line and do "
+        "the job yourself instead.",
+        "",
+    ]
+elif dev and os.path.exists(claude_bin):
     tools_md += [
         "## Claude Code (for coding jobs)",
         "",
-        f"- Claude Code is installed. For a coding job (building or changing a page, an app or a "
-        f"script, or fixing something on this device), hand it over with the `exec` tool: "
-        f"`sudo -u {dev.pw_name} -H {claude_bin} -p \"<the whole task: what to build, where, and "
-        f"what done looks like>\" --permission-mode acceptEdits`. Run it from the folder it should "
-        f"work in (`cd <folder> && ...`).",
-        f"- It uses {owner}'s own Claude subscription. If it says it is not signed in, tell "
-        f"{owner} to connect from their computer (`ssh {dev.pw_name}@<this device>.local`), run "
-        "`claude` once and sign in.",
-        "- It can take a few minutes. Tell the owner you started it, then report what it changed "
-        "(and send a picture when it built something visual).",
+        f"- Claude Code is installed but not signed in. For a coding job you can still hand it "
+        f"over once it is: `cd <folder> && sudo -u {dev.pw_name} -H {claude_bin} -p \"<task>\" "
+        "--model sonnet --permission-mode acceptEdits`.",
+        f"- If {owner} has Claude Pro or Max, they can connect it from the chat (\"Connect Claude\") "
+        "or Settings > Developer access; app builds then run on their plan instead of Sudo credit.",
         "",
     ]
 
