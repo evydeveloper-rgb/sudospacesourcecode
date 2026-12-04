@@ -135,6 +135,13 @@ rm -f /opt/sudo/privacy-map.json /opt/sudo/local-chat.json   # stand-ins and on-
 rm -f /etc/sudo/dashboard_password /etc/sudo/dashboard_password.hash /etc/sudo/dashboard_credentials.txt
 rm -f /opt/sudo/app-icon.json /opt/sudo/app-icon.png /opt/sudo/theme.css /opt/sudo/overlay.js
 rm -rf /opt/sudo/whatsapp-auth
+# Apps the agent built for the last owner (sudo-app.sh) hold their data.
+for u in /etc/systemd/system/sudo-app-*.service; do
+  [ -e "$u" ] || continue
+  systemctl disable --now "$(basename "$u")" 2>/dev/null || true
+  rm -f "$u"
+done
+rm -rf /opt/sudo/apps
 rm -f /opt/sudo/whatsapp-activity.json /opt/sudo/whatsapp-observer.json /opt/sudo/background-runs.json
 rm -f /opt/sudo/spend.json /opt/sudo/spend-usd.json /opt/sudo/spend-paused.json
 rm -f /var/lib/sudo-usage.json /var/lib/sudo-channel-alert.json /var/lib/sudo-telegram-offset \

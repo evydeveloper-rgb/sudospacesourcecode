@@ -2823,6 +2823,7 @@
       // Home is read on demand: load it the first time it is opened, and
       // refresh the models every time (they change when routing does).
       if (tab === 'home') loadHome();
+      if (tab === 'apps') loadMyApps();
       document.querySelectorAll('.view').forEach(view => view.classList.toggle('active', view.id === `view-${tab}`));
 
       document.querySelectorAll('.bottom-nav button, .rail-nav button, .rail-gear, .brand-home, .hub-button').forEach(button => {
@@ -8204,6 +8205,28 @@
         btn.title = t('apps.archive');
         btn.addEventListener('click', () => setAppArchived(tile.dataset.app, true));
         cell.append(btn);
+      });
+    }
+
+    // Apps the agent built for the owner (sudo-app.sh), served at /apps/<slug>/.
+    // Shown before "Create your own" so what they asked for is easy to find again.
+    async function loadMyApps() {
+      let apps = [];
+      try { apps = (await api('/api/apps/mine')).apps || []; } catch (error) { return; }
+      document.querySelectorAll('.app-grid .my-app-cell').forEach(el => el.remove());
+      const create = $('create-app');
+      const anchor = create.closest('.app-cell') || create;
+      apps.forEach(app => {
+        const cell = hEl('div', 'app-cell my-app-cell');
+        const tile = document.createElement('a');
+        tile.className = 'mini-app mine';
+        tile.href = app.url;
+        tile.target = '_blank';
+        tile.rel = 'noopener';
+        tile.append(hEl('div', 'mini-icon', app.icon || '▦'), hEl('span', 'ready-tag', t('apps.mineTag')),
+                    hEl('h2', '', app.name), hEl('p', '', t('apps.mineOpen')));
+        cell.append(tile);
+        anchor.parentNode.insertBefore(cell, anchor);
       });
     }
 

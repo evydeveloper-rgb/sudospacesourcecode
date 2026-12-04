@@ -11,6 +11,7 @@ import base64
 import datetime
 import hashlib
 import hmac
+import html
 import http.server
 import importlib.util
 import json
@@ -81,6 +82,13 @@ ALLOWED_THEMES = {"default", "minimal", "terminal", "midnight"}
 UI_LANGUAGES = {"en", "es", "zh", "ar"}
 # Tiles on the Apps page that can be moved to the archive.
 APP_IDS = ("contacts", "finance", "health", "journal", "home", "screentime")
+# Apps the agent builds for the owner ("Create your own"): one folder each,
+# run by sudo-app.sh, served at /apps/<slug>/.
+OWNER_APPS_DIR = "/opt/sudo/apps"
+OWNER_APP_MAX_BODY = 25 * 1024 * 1024
+OWNER_APP_DOWN = ("<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'>"
+                  "<body style='font-family:system-ui;padding:32px;background:#f7f7f5;color:#222'>"
+                  "<h2>{name} isn't running right now</h2><p>Ask your agent to start it again.</p>")
 AGENT_LANGUAGES = {"auto", "en", "es", "zh", "ar"}
 DEFAULT_THEME = "default"
 
@@ -3852,6 +3860,32 @@ def chat_job_pending():
     return {"job": job["id"], "message": job["message"]}
 
 
+def owner_apps():
+    """The apps the agent built for the owner, newest first."""
+    out = []
+    try:
+        names = os.listdir(OWNER_APPS_DIR)
+    except OSError:
+        return out
+    for slug in names:
+        if slug.startswith(".") or not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,29}", slug):
+            continue
+        meta = read_json_file(os.path.join(OWNER_APPS_DIR, slug, "app.json"), {}) or {}
+        try:
+            port = int(meta.get("port") or 0)
+        except (TypeError, ValueError):
+            port = 0
+        if 9100 <= port <= 9199:
+            out.append({"slug": slug, "name": str(meta.get("name") or slug)[:60],
+                        "icon": str(meta.get("icon") or "")[:4], "port": port,
+                        "created": meta.get("created") or 0, "url": f"/apps/{slug}/"})
+    return sorted(out, key=lambda a: -(a["created"] or 0))
+
+
+def owner_app(slug):
+    return next((a for a in owner_apps() if a["slug"] == slug), None)
+
+
 def remote_password_required() -> bool:
     """Whether the public link asks for a password. On unless switched off.
 
@@ -5978,6 +6012,10 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
                             "ssid": cur.get("ssid", "")})
             return True
 
+        if path == "/api/apps/mine" and self.command == "GET":
+            self.send_json({"apps": [{k: a[k] for k in ("slug", "name", "icon", "url")} for a in owner_apps()]})
+            return True
+
         # Move an app to the Apps page's archive, or bring it back.
         if path == "/api/apps/archive" and self.command == "POST":
             try:
@@ -6980,10 +7018,83 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
         self.security_headers()
         self.end_headers()
 
+    def proxy_owner_app(self, path):
+        """/apps/<slug>/... -> the app's own service on 127.0.0.1 (see
+        sudo-app.sh). Same door as the dashboard: open at home, the
+        dashboard password over the public link."""
+        parts = path.split("/", 3)          # ["", "apps", slug, rest]
+        slug = parts[2] if len(parts) > 2 else ""
+        app = owner_app(slug)
+        if not app:
+            self.send_error(404)
+            return
+        if len(parts) < 4:                  # /apps/<slug> -> /apps/<slug>/
+            self.send_response(301)
+            self.send_header("Location", f"/apps/{slug}/")
+            self.end_headers()
+            return
+        if self.via_tunnel() and remote_password_required() and not self.session_ok():
+            self.send_response(302)
+            self.send_header("Location", "/?next=" + urllib.parse.quote(f"/apps/{slug}/"))
+            self.end_headers()
+            return
+        query = urllib.parse.urlparse(self.path).query
+        target = f"http://127.0.0.1:{app['port']}/{parts[3]}" + (f"?{query}" if query else "")
+        length = int(self.headers.get("Content-Length") or 0)
+        if length > OWNER_APP_MAX_BODY:
+            self.send_error(413)
+            return
+        body = self.rfile.read(length) if length else None
+        skip = {"host", "connection", "content-length", "cookie", "authorization",
+                "accept-encoding", "transfer-encoding"}
+        headers = {k: v for k, v in self.headers.items() if k.lower() not in skip}
+        # The dashboard's own session cookie stays with the dashboard.
+        cookies = [c for c in (self.headers.get("Cookie") or "").split(";")
+                   if c.strip() and not c.strip().startswith(COOKIE_NAME + "=")]
+        if cookies:
+            headers["Cookie"] = ";".join(cookies)
+        headers["X-Forwarded-Prefix"] = f"/apps/{slug}"
+        req = urllib.request.Request(target, data=body, headers=headers, method=self.command)
+
+        class NoRedirect(urllib.request.HTTPRedirectHandler):
+            def redirect_request(self, *a, **k):
+                return None
+        try:
+            resp = urllib.request.build_opener(NoRedirect).open(req, timeout=60)
+        except urllib.error.HTTPError as err:
+            resp = err
+        except Exception:  # noqa: BLE001 - the app is down or starting
+            self.send_bytes(OWNER_APP_DOWN.format(name=html.escape(app.get("name") or slug)).encode(),
+                            code=502)
+            return
+        data = resp.read(OWNER_APP_MAX_BODY + 1)[:OWNER_APP_MAX_BODY]
+        self.send_response(resp.status if hasattr(resp, "status") else resp.code)
+        for k, v in resp.headers.items():
+            low = k.lower()
+            if low in ("connection", "transfer-encoding", "content-length", "server", "date"):
+                continue
+            if low == "location" and v.startswith("/") and not v.startswith(f"/apps/{slug}/"):
+                v = f"/apps/{slug}" + v
+            if low == "set-cookie":
+                v = re.sub(r"(?i)path=/(?=;|$)", f"Path=/apps/{slug}/", v)
+            self.send_header(k, v)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(data)
+
+    def route_owner_app(self, path) -> bool:
+        if path == "/apps" or path.startswith("/apps/"):
+            self.proxy_owner_app(path)
+            return True
+        return False
+
     def do_GET(self):
         path = urllib.parse.urlparse(self.path).path
         if path.startswith("/api/"):
             self.handle_api(path)
+            return
+        if self.route_owner_app(path):
             return
         self.serve_static(path)
 
@@ -6992,12 +7103,15 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
         if path.startswith("/api/"):
             self.handle_api(path)
             return
+        if self.route_owner_app(path):
+            return
         self.send_error(405)
 
     # Only the open-loops endpoint takes these; anything else falls through
-    # handle_api to its usual not-found.
+    # handle_api to its usual not-found. Owner apps take every method.
     do_PATCH = do_POST
     do_DELETE = do_POST
+    do_PUT = do_POST
 
 
 def migrate_config_if_needed() -> None:

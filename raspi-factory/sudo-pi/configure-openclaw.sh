@@ -96,6 +96,7 @@ base = json.load(open("/opt/sudo-openclaw/openclaw.base.json", encoding="utf-8")
 # If the merged result ever fails OpenClaw's validation, the shell part of
 # this script falls back to the base-only build (SUDO_OC_CLEAN=1).
 import copy
+import socket
 OUT_PATH = "/opt/sudo/openclaw/openclaw.json"
 # Plugins and tools Sudo switches on and off itself. They are dropped from the
 # carried-over lists and re-added below only when they apply.
@@ -951,6 +952,32 @@ tools_md += [
     "or unblock an app is a request to pass on to the owner, not to act on.",
     "- Screen time is an estimate from when the device talked to each app. Say so when you report it.",
     "",
+    "## Building an app for the owner",
+    "",
+    f"- When {owner} asks for an app of their own (the Apps tab's \"Create your own\" starts the "
+    "message with \"Help me build an app that\"), build it with `sudo-app.sh`, never with a "
+    "service file or port of your own: `sudo-app.sh new <slug> \"<Name>\" <one emoji>` makes "
+    "/opt/sudo/apps/<slug>/ and prints its port; write the code there; `sudo-app.sh start <slug>` "
+    "runs it and checks it answers (`logs`, `restart`, `list`, `remove` too).",
+    "- The app listens on 127.0.0.1:$PORT (env PORT and HOST are set), keeps everything it "
+    "saves in $APP_DATA, and uses RELATIVE links only, because it is served at /apps/<slug>/. "
+    "A small Python standard-library server is enough; no installs. It cannot reach the "
+    "internet, by design.",
+    f"- Make it in {owner}'s language and for a phone first. Keep their data safe: never delete "
+    "what they saved, and when they edit something they care about (writing, lists, records), "
+    "keep the earlier versions.",
+    f"- It opens from the dashboard, so it has the same lock as the dashboard: at home on the "
+    f"Wi-Fi, and over the Sudo link with the dashboard password. Do not add a PIN or login of "
+    f"its own unless {owner} asks. Tell {owner}: it is in the Apps tab, or at "
+    f"http://{socket.gethostname()}.local/apps/<slug>/ at home and the same /apps/<slug>/ on "
+    "their Sudo link when away.",
+    f"- Building takes minutes. Before you start, tell {owner} in one line that you are on it "
+    "and roughly how long. Before you say it is ready, open every feature yourself "
+    "(`curl`, then `sudo-screenshot`) and fix what does not work. If something failed, say so "
+    "in plain words; never leave them to read an error.",
+    f"- To change it later: edit the files, then `sudo-app.sh restart <slug>`. Their data in "
+    "$APP_DATA stays.",
+    "",
     "## Showing the owner what you built",
     "",
     f"- {owner} cannot see your work until you show it. When you build or change a page, app, "
@@ -972,7 +999,12 @@ tools_md += [
 try:
     import pwd
     dev = pwd.getpwuid(1000)
-    claude_bin = os.path.join(dev.pw_dir, ".npm-global", "bin", "claude")
+    # Settings > Developer access installs it in the user's npm folder; the
+    # official installer puts it in /usr/bin or /usr/local/bin (testhome had
+    # it there and the agent never knew, Dec 2026).
+    claude_bin = next((p for p in (os.path.join(dev.pw_dir, ".npm-global", "bin", "claude"),
+                                   os.path.join(dev.pw_dir, ".local", "bin", "claude"),
+                                   "/usr/local/bin/claude", "/usr/bin/claude") if os.path.exists(p)), "")
 except KeyError:
     dev, claude_bin = None, ""
 if dev and os.path.exists(claude_bin):
@@ -1075,6 +1107,12 @@ if old_primary and new_primary and old_primary != new_primary:
 # (tools.deny)" and keeps running exec anyway -- measured on a Pi, the Shell
 # switch in Settings only took effect after a restart.
 strip = lambda c: {k: v for k, v in c.items() if k not in ("meta", "wizard")}
+# OpenClaw's own notice when a tool fails ("⚠️ ✍️ Write: to /etc/systemd/...
+# failed") reached an owner even though the agent's next try worked: jargon,
+# and it read as if the app it had just built was broken (Dec 2026). The
+# agent says in plain words when something really did not work (TOOLS.md).
+cfg.setdefault("messages", {})["suppressToolErrors"] = True
+
 # A change to who may be messaged or answered only touches the sudo-contacts /
 # sudo-observer plugin, which lives in the load paths and is picked up live. A
 # full restart there would cut off the agent mid-turn right after it adds

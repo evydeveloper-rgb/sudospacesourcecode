@@ -649,6 +649,9 @@ body.keyboard-open .chat-view.active { margin-bottom: 0; padding-bottom: 2px; }
   background: var(--surface); border: 1.5px dashed var(--line-2); box-shadow: none;
 }
 .mini-app.create:hover { border-color: var(--primary); }
+/* Apps the agent built for the owner: links, styled like the other tiles. */
+.mini-app.mine { display: block; text-decoration: none; color: inherit; }
+.mini-app.mine:hover { border-color: var(--primary); }
 .mini-app.create .mini-icon { background: var(--primary); color: var(--on-primary); }
 .mini-icon {
   width: 42px; height: 42px; display: grid; place-items: center;

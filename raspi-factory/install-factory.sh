@@ -175,6 +175,8 @@ cp "${BOOT}/sudo-pi/cloud-init.sh" /usr/local/bin/sudo-cloud-init.sh
 cp "${BOOT}/sudo-pi/setup-remote-access.sh" /usr/local/bin/sudo-remote-access.sh
 cp "${BOOT}/sudo-pi/install-devtools.sh" /usr/local/bin/sudo-install-devtools.sh
 cp "${BOOT}/sudo-pi/sudo-screenshot" /usr/local/bin/sudo-screenshot
+cp "${BOOT}/sudo-pi/sudo-app.sh" /usr/local/bin/sudo-app.sh
+chmod +x /usr/local/bin/sudo-app.sh
 chmod +x /usr/local/bin/sudo-screenshot
 cp "${BOOT}/sudo-pi/migrate-config.py" /usr/local/bin/sudo-migrate-config.py
 chmod +x /usr/local/bin/sudo-migrate-config.py
