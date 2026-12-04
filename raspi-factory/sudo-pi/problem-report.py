@@ -210,7 +210,11 @@ def gateway_log():
             kind = next((k for k, rx in LOG_ERROR_KINDS if re.search(rx, low)), "other")
             kinds[kind] = kinds.get(kind, 0) + 1
     oom = run(["journalctl", "-k", "--since", "-24h", "--no-pager", "-o", "cat"], timeout=30).count("Out of memory")
-    return {"error_lines": tags, "error_kinds": kinds, "out_of_memory_kills": oom}
+    # OpenClaw cutting tool results to fit the conversation. Normal now and
+    # then; many in a day means long files or a session that has grown too
+    # big, which is where blank results came from before 1.0.75.
+    cut = text.count("[tool-result-truncation]")
+    return {"error_lines": tags, "error_kinds": kinds, "out_of_memory_kills": oom, "tool_results_cut": cut}
 
 
 # What the error lines are about, by pattern only, like TOOL_ERROR_CLASSES.
@@ -447,6 +451,17 @@ FRUSTRATED = re.compile(
 COULDNT = re.compile(
     r"\b(i can'?t|i cannot|i'?m unable|i wasn'?t able|i couldn'?t|sorry|unfortunately|"
     r"no puedo|no pude|lo siento|lamentablemente|perd[oó]n)\b|抱歉|无法|不能|عذرا|آسف|لا أستطيع", re.I)
+# The agent telling the person its own tools are broken ("my file tools are
+# returning blank pages"). An owner's agent said this all evening while every
+# tool call succeeded -- OpenClaw was blanking the results -- and no error
+# count could see it (Dec 2026). Counted, never sent.
+TOOLS_BROKEN = re.compile(
+    r"\b(blank|empty) (pages?|results?|screens?|output)\b|\bwhat comes back\b.{0,30}\b(blank|empty|nothing)\b|"
+    r"\b(tools?|results?|pages?) (are|is|keep|have been|stopped)\b.{0,30}\b(blank|empty|coming back)\b|"
+    r"\bstill glitching\b|\b(my|the) (file )?tools? (are|is|aren'?t|isn'?t) (broken|not working|working)\b", re.I)
+# A turn with this many tool calls before the reply is the agent going round
+# in circles (that owner's turns ran 45+).
+RUNAWAY_TOOL_CALLS = 25
 WEB_TOOLS = ("browser", "web_fetch", "fetch", "web")
 FAIL_CLASSES = (
     ("blocked", r"\b(403|401|access denied|forbidden|blocked|not allowed|bot)\b"),
@@ -556,7 +571,8 @@ def conversations(since_ms):
            "tokens_in": 0, "tokens_out": 0, "cost_usd": 0.0, "reply_secs": [], "slow_replies": 0,
            "stop_reasons": {}, "empty_replies": 0, "checkins": {"runs": 0, "sent": 0},
            "bad_experience": {"repeated": 0, "frustrated": 0, "agent_couldnt": 0, "error_shown": 0,
-                              "ended_after_error": 0, "loop_stopped": 0}}
+                              "ended_after_error": 0, "loop_stopped": 0,
+                              "said_tools_broken": 0, "runaway_turns": 0}}
     for sessions_dir in glob.glob(os.path.join(OC_STATE, "agents", "*", "sessions")):
         store = read_json(os.path.join(sessions_dir, "sessions.json"), {}) or {}
         key_of = {}
@@ -581,6 +597,7 @@ def conversations(since_ms):
             pending_user_ts = None
             last_kind = None
             heartbeat_text = []
+            turn_calls = 0     # tool calls since the person's last message
             try:
                 lines = open(path, encoding="utf-8", errors="ignore").read().splitlines()
             except OSError:
@@ -608,6 +625,9 @@ def conversations(since_ms):
                     if chan == "other":
                         chan = channel_of_prompt(text)
                     out["messages"][chan] = out["messages"].get(chan, 0) + 1
+                    if turn_calls >= RUNAWAY_TOOL_CALLS:
+                        out["bad_experience"]["runaway_turns"] += 1
+                    turn_calls = 0
                     if chan in AUTOMATED:
                         # The device prompting itself: not a person, so no
                         # repeats, frustration or reply time to count.
@@ -632,6 +652,8 @@ def conversations(since_ms):
                     text = text_of(m)
                     tool_calls = [c for c in (m.get("content") or [])
                                   if isinstance(c, dict) and c.get("type") in ("toolCall", "tool_use")]
+                    if chan not in AUTOMATED:
+                        turn_calls += len(tool_calls)
                     for c in tool_calls:
                         calls[c.get("id")] = (c.get("name") or "?", c.get("arguments") or c.get("input") or {})
                         name = c.get("name") or "?"
@@ -643,6 +665,8 @@ def conversations(since_ms):
                             heartbeat_text.append(text)
                         if COULDNT.search(text) and chan not in AUTOMATED:
                             out["bad_experience"]["agent_couldnt"] += 1
+                        if TOOLS_BROKEN.search(text) and chan not in AUTOMATED:
+                            out["bad_experience"]["said_tools_broken"] += 1
                         if pending_user_ts:
                             secs = (ts - pending_user_ts) / 1000
                             if secs >= 0:
@@ -676,6 +700,8 @@ def conversations(since_ms):
                     out["checkins"]["sent"] += 1
             if last_kind == "error":
                 out["bad_experience"]["ended_after_error"] += 1
+            if turn_calls >= RUNAWAY_TOOL_CALLS:
+                out["bad_experience"]["runaway_turns"] += 1
     secs = sorted(out.pop("reply_secs"))
     out["reply_secs_median"] = round(secs[len(secs) // 2], 1) if secs else None
     out["reply_secs_p90"] = round(secs[int(len(secs) * 0.9)], 1) if secs else None
