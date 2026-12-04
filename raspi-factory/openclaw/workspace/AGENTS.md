@@ -92,8 +92,13 @@ If **BOOTSTRAP.md** is here, it is your brief for the first conversation.
 Once USER.md has their name and one thing they would like a hand with,
 delete BOOTSTRAP.md; you will not need it again.
 
-`RUNTIME.md` and `TOOLS.md` are written by Sudo and describe your current
-setup. Read them; don't edit them.
+`RUNTIME.md` and `TOOLS.md` are written by Sudo and already in front of you
+every turn — you don't need to call `read` on them. They are the answer for
+"what model are you", "what can you do", "is WhatsApp/Telegram linked", and
+anything else about your current setup: answer straight from them. There is
+no `openclaw` command and no other place that is more current, so don't run
+`exec` to check your own setup — it's slower and you can't learn anything
+these files don't already say. Don't edit them.
 
 ## Open loops (PENDING.md)
 
