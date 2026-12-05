@@ -15,6 +15,7 @@ import html
 import http.server
 import importlib.util
 import json
+import glob
 import os
 import re
 import secrets
@@ -4003,7 +4004,7 @@ def _note_score(text: str, title: str, chapters: list, context: str = "") -> tup
 def book_notes(title: str, chapters: list, book_words: int = 0) -> list:
     found = []
     # Files the agent saved (the book itself is too long to be notes about it).
-    for root, depth in DOC_DIRS:
+    for root, depth in doc_dirs():
         base = root.rstrip("/").count("/")
         for dirpath, dirnames, filenames in os.walk(root):
             if dirpath.count("/") - base >= depth:
@@ -4119,7 +4120,22 @@ def owner_app(slug):
 # Telegram lands in OpenClaw's media folder, which apps cannot read). The Book
 # app lists them so the owner does not have to find the file again (Dec 2026:
 # a beta tester's 97,000-word book was on his Sudo and nobody knew where).
-DOC_DIRS = (("/opt/sudo/openclaw/media", 4), (WORKSPACE, 3))
+DOC_MEDIA = "/opt/sudo/openclaw/media"
+
+
+def doc_dirs() -> list:
+    """Where an owner's book may be: what they sent the agent, the agent's
+    workspace, and the Pi's own Documents and Desktop folders (where agents
+    save finished files for the owner)."""
+    dirs = [(DOC_MEDIA, 4), (WORKSPACE, 3)]
+    for home in sorted(glob.glob("/home/*/")):
+        for sub in ("Documents", "Desktop"):
+            d = os.path.join(home, sub)
+            if os.path.isdir(d):
+                dirs.append((d, 3))
+    return dirs
+
+
 DOC_EXTS = (".docx", ".txt", ".md", ".pdf")
 DOC_SKIP_DIRS = {"memory", "knowledge", "sessions", "node_modules", ".git", "skills", "people"}
 DOC_MIN_WORDS = 3000
@@ -4158,7 +4174,7 @@ _DOC_CACHE: dict = {}
 
 def found_documents() -> list:
     out = []
-    for root, depth in DOC_DIRS:
+    for root, depth in doc_dirs():
         base = root.rstrip("/").count("/")
         for dirpath, dirnames, filenames in os.walk(root):
             if dirpath.count("/") - base >= depth:
@@ -4186,7 +4202,8 @@ def found_documents() -> list:
                 shown = re.sub(r"---[0-9a-f-]{8,}(?=\.[A-Za-z0-9]+$)", "", name)
                 out.append({"id": hashlib.sha256(path.encode()).hexdigest()[:20], "name": shown,
                             "words": n, "modified": int(st.st_mtime), "path": path,
-                            "sent": root != WORKSPACE})
+                            "sent": root == DOC_MEDIA,
+                            "where": os.path.basename(root) if root not in (DOC_MEDIA, WORKSPACE) else ""})
     return sorted(out, key=lambda d: -d["modified"])[:12]
 
 

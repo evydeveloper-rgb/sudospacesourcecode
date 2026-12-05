@@ -149,6 +149,8 @@ const WORDS = {
     "notes.kind.other": "Note",
     "notes.applyNote": "Your agent can make the spelling, grammar and style changes for you, chapter by chapter. Points about facts and how the book is built are yours to decide, so it leaves those alone. Nothing changes until you keep each edit.",
     "notes.youDecide": "You decide",
+    "found.inDocuments": "in Documents",
+    "found.inDesktop": "on the Desktop",
   },
   es: {
     'app.name': 'Libro', 'crumb.dashboard': 'Panel',
@@ -296,6 +298,8 @@ const WORDS = {
     "notes.kind.other": "Nota",
     "notes.applyNote": "Tu asistente puede hacer los cambios de ortografía, gramática y estilo por ti, capítulo a capítulo. Los puntos sobre datos y la estructura del libro los decides tú, así que no los toca. Nada cambia hasta que aceptes cada cambio.",
     "notes.youDecide": "Decides tú",
+    "found.inDocuments": "en Documentos",
+    "found.inDesktop": "en el Escritorio",
   },
   zh: {
     'app.name': '书稿', 'crumb.dashboard': '控制台',
@@ -443,6 +447,8 @@ const WORDS = {
     "notes.kind.other": "备注",
     "notes.applyNote": "助手可以一章一章地替你改拼写、语法和文风。关于事实和全书结构的问题由你决定，助手不会改动。只有你保留每处修改，书才会改变。",
     "notes.youDecide": "由你决定",
+    "found.inDocuments": "在“文档”里",
+    "found.inDesktop": "在桌面上",
   },
   ar: {
     'app.name': 'الكتاب', 'crumb.dashboard': 'لوحة التحكم',
@@ -590,6 +596,8 @@ const WORDS = {
     "notes.kind.other": "ملاحظة",
     "notes.applyNote": "يستطيع مساعدك إجراء تعديلات الإملاء والنحو والأسلوب عنك، فصلًا بعد فصل. أما النقاط المتعلقة بالمعلومات وبنية الكتاب فالقرار فيها لك، فلا يلمسها. لا يتغيّر شيء حتى تحتفظ بكل تعديل.",
     "notes.youDecide": "القرار لك",
+    "found.inDocuments": "في المستندات",
+    "found.inDesktop": "على سطح المكتب",
   },
 };
 
@@ -808,7 +816,8 @@ async function viewLibrary() {
       const li = el('li', 'row');
       const m = el('span', 'main');
       m.append(el('span', 'title', d.name),
-        el('span', 'sub', t(d.sent ? 'found.sent' : 'found.saved', { words: num(d.words), when: when(d.modified) })));
+        el('span', 'sub', t(d.sent ? 'found.sent' : 'found.saved', { words: num(d.words), when: when(d.modified) })
+          + (d.where === 'Documents' || d.where === 'Desktop' ? ' · ' + t('found.in' + d.where) : '')));
       li.append(m, button(t('found.open'), 'primary', () => openFound(d)));
       list.append(li);
     });
