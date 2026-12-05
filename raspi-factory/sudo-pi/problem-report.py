@@ -88,6 +88,36 @@ def scrub(text, limit=160):
     return text[:limit]
 
 
+def decode_throttled(raw):
+    """vcgencmd get_throttled's bitmask, in words the owner (or whoever is
+    reading the report with them) can act on, instead of a hex code."""
+    try:
+        bits = int(raw, 16)
+    except (TypeError, ValueError):
+        return None
+    if not bits:
+        return None
+    now = [label for bit, label in (
+        (0x1, "under-voltage (weak power supply)"),
+        (0x4, "throttled"),
+        (0x8, "over its temperature limit"),
+    ) if bits & bit]
+    since_boot = [label for bit, label in (
+        (0x10000, "under-voltage (weak power supply)"),
+        (0x40000, "throttled to cool down"),
+        (0x80000, "over its temperature limit"),
+    ) if bits & bit]
+    parts = []
+    if now:
+        parts.append("right now: " + ", ".join(now))
+    if since_boot:
+        parts.append("since it started up: " + ", ".join(since_boot))
+    if not parts:
+        return None
+    return ("; ".join(parts) + ". Usually the power supply or airflow — use the "
+            "official power supply and give the board room to breathe.")
+
+
 def device():
     model = ""
     try:
@@ -119,6 +149,7 @@ def device():
         # Under-voltage and throttling flags: the usual cause of "it just
         # stopped" on a Pi with the wrong power supply.
         "throttled": throttled or None,
+        "throttled_plain": decode_throttled(throttled),
     }
 
 
