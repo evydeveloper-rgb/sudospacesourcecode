@@ -118,6 +118,50 @@ def decode_throttled(raw):
             "official power supply and give the board room to breathe.")
 
 
+SAFE_LISTENERS = (
+    "sudo-dashboard/server.py", "cloudflared", "tailscaled", "/sshd", "rpcbind",
+    "node_modules/openclaw", "/ollama",
+)
+SAFE_PORTS = {"22", "111"}
+
+
+def exposed_root_ports():
+    """Anything listening for the whole network to reach, run as root, that
+    isn't one of Sudo's own known pieces (dashboard, tailscale, ssh...). An
+    app the agent built was once given its own root service open to the
+    whole home network instead of going through sudo-app.sh's sandboxed,
+    loopback-only one (Dec 2026) -- this is the check that would have caught
+    it. Port numbers only; nothing about what the app is or does."""
+    ports = set()
+    for line in run(["ss", "-H", "-tlnp"]).splitlines():
+        parts = line.split()
+        if len(parts) < 4 or parts[0] != "LISTEN":
+            continue
+        local = parts[3]
+        host = local.rsplit(":", 1)[0]
+        if host in ("127.0.0.1", "[::1]", "localhost"):
+            continue
+        m = re.search(r"pid=(\d+)", line)
+        if not m:
+            continue
+        pid = m.group(1)
+        try:
+            cmdline = open(f"/proc/{pid}/cmdline", encoding="utf-8", errors="ignore").read().replace("\x00", " ")
+            status = open(f"/proc/{pid}/status", encoding="utf-8").read()
+        except OSError:
+            continue
+        uid_line = next((l for l in status.splitlines() if l.startswith("Uid:")), "")
+        if uid_line.split()[1:2] != ["0"]:
+            continue
+        if any(s in cmdline for s in SAFE_LISTENERS):
+            continue
+        port = local.rsplit(":", 1)[-1]
+        if port in SAFE_PORTS:
+            continue
+        ports.add(port)
+    return sorted(ports) or None
+
+
 def device():
     model = ""
     try:
@@ -150,6 +194,7 @@ def device():
         # stopped" on a Pi with the wrong power supply.
         "throttled": throttled or None,
         "throttled_plain": decode_throttled(throttled),
+        "exposed_root_ports": exposed_root_ports(),
     }
 
 
