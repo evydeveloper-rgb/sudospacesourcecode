@@ -519,7 +519,10 @@ TOOL_ERROR_CLASSES = (
     # sudo-contacts refusing a send addressed to a name (1.0.57). Before
     # "blocked", which its message would otherwise land in.
     ("name_not_number", r"not a whatsapp number"),
-    ("blocked", r"not on (the|their) list|blocked|not allowed|forbidden|denied|not permitted|cancel"),
+    # sudo-contacts says "not on <owner's name>'s list", not "the/their
+    # list" -- missing that left every blocked WhatsApp send as "other"
+    # with no way to tell a blocked send from a real unknown failure.
+    ("blocked", r"not on (the|their|\S+'s) list|blocked|not allowed|forbidden|denied|not permitted|cancel"),
     ("not_visible", r"visibilit|not visible|outside (the|this|your) (scope|tree)"),
     ("not_connected", r"not (connected|linked|running|logged in)|disconnected|no active|offline"),
     # One "bad_target" hid which of these it was for a week on a beta device.
