@@ -302,7 +302,7 @@ LOG_ERROR_KINDS = (
     ("whatsapp_logged_out", r"logged out|session (expired|invalid)"),
     ("config_invalid", r"invalid config|config (reload|validation) failed|additional propert"),
     ("plugin", r"plugin"),
-    ("auth", r"\b40[13]\b|unauthori[sz]ed|invalid api key|forbidden"),
+    ("auth", r"\b40[13]\b|unauthori[sz]ed|invalid api key|forbidden|no api key found|providerautherror"),
     ("rate_limited", r"\b429\b|rate.?limit|too many requests"),
     ("credits", r"\b402\b|insufficient (credit|balance|funds)|quota"),
     ("timeout", r"time(d)?.?out"),
