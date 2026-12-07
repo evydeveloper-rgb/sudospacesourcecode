@@ -131,6 +131,22 @@ cleanup_leftovers() {
     find "$boot" -maxdepth 3 -name '._*' -delete 2>/dev/null || true
 }
 
+# Raspberry Pi Imager can write a Wi-Fi network into network-config. Sudo
+# ignores it and always starts at Sudo Setup, so take it off the card before
+# cloud-init can use it (ethernet settings stay).
+strip_imager_wifi() {
+    local f="$1/network-config"
+    [ -f "$f" ] || return 0
+    grep -q '^[[:space:]]*wifis:' "$f" || return 0
+    awk '
+        /^[[:space:]]*wifis:/ { skip = 1; ind = match($0, /[^ ]/); next }
+        skip && /^[[:space:]]*$/ { next }
+        skip { if (match($0, /[^ ]/) > ind) next; skip = 0 }
+        { print }
+    ' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
+    echo "Imager Wi-Fi removed from network-config: Sudo always starts at Sudo Setup"
+}
+
 patch_cmdline() {
     local boot="$1"
     local script_name="$2"
@@ -391,6 +407,7 @@ prepare_boot() {
             cp "$FIRSTRUN" "$boot/firstrun.sh"
             chmod +x "$boot/firstrun.sh"
             patch_cmdline "$boot" "firstrun.sh"
+            strip_imager_wifi "$boot"
             echo ""
             echo "Install mode — firstrun.sh runs on next boot."
             ;;

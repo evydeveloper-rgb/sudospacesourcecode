@@ -528,6 +528,14 @@ nmcli connection delete "$SSID" 2>/dev/null || true
 # Devices set up before the rename still carry the old profile; remove it so it never lingers.
 nmcli connection down "RaspiSetup" 2>/dev/null || true
 nmcli connection delete "RaspiSetup" 2>/dev/null || true
+# A network typed into Raspberry Pi Imager is not the owner's choice: Sudo
+# always starts at Sudo Setup. cloud-init turns it into a netplan profile
+# named netplan-wlan0-<ssid>; until setup is done, forget every such profile
+# (deleting through nmcli also removes its /etc/netplan file).
+for uuid in $(nmcli -t -f UUID,TYPE,NAME con show 2>/dev/null | awk -F: '$2=="802-11-wireless" && $3 ~ /^netplan-/ {print $1}'); do
+    echo "forgetting Imager Wi-Fi profile $uuid"
+    nmcli connection delete uuid "$uuid" 2>/dev/null || true
+done
 
 start_ap() {
     # Built by hand rather than through `nmcli device wifi hotspot`: that
@@ -859,6 +867,13 @@ WantedBy=multi-user.target
 EOF
 
 systemctl daemon-reload
+
+# Raspberry Pi Imager's Wi-Fi reaches the device through cloud-init's
+# network config. Sudo picks the network itself (Sudo Setup), so cloud-init
+# must not write one, now or on a later boot.
+mkdir -p /etc/cloud/cloud.cfg.d
+printf 'network: {config: disabled}
+' > /etc/cloud/cloud.cfg.d/99-sudo-network.cfg
 
 # Enable based on setup state
 if [ -f /var/lib/wifi-setup-configured ]; then
