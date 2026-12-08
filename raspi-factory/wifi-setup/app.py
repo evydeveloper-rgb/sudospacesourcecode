@@ -328,8 +328,7 @@ def connect_wifi(ssid, password, country="US", username=""):
         # when it was about to succeed. Give nmcli an explicit budget and sit
         # just outside it.
         ["nmcli", "--wait", "50", "device", "wifi", "connect", ssid]
-        # An open network has no password; an empty "password" argument makes nmcli
-        # expect WPA and the join fails.
+        # An open network has no password, so none is passed.
         + (["password", password] if password else []),
         capture_output=True, text=True, timeout=60,
     )
