@@ -12,7 +12,9 @@ Flow:
 import http.server
 import socket
 import socketserver
+import urllib.error
 import urllib.parse
+import urllib.request
 import shutil
 import subprocess
 import html
@@ -607,6 +609,50 @@ def switch_to_wifi(ssid, password, country, username=""):
     threading.Thread(target=run, daemon=True).start()
 
 
+# Some networks let a device join but give it no internet: guest Wi-Fi with
+# a sign-in page in the browser (the Pi has no browser to accept it), or a
+# network that is simply down. Sudo cannot work there, so it goes back to
+# Sudo Setup instead of sitting on a network nobody can reach it on.
+# Plain http on purpose: a sign-in page answers these instead of the 204.
+INTERNET_PROBES = (
+    "http://connectivitycheck.gstatic.com/generate_204",
+    "http://cp.cloudflare.com/generate_204",
+)
+INTERNET_WAIT_SECONDS = 45
+NO_INTERNET_ERROR = ("This Wi‑Fi gave sudo no internet. It may need a sign-in "
+                     "page, which sudo can’t open. Pick another network or "
+                     "your phone’s hotspot.")
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+def has_internet():
+    opener = urllib.request.build_opener(_NoRedirect)
+    for url in INTERNET_PROBES:
+        try:
+            with opener.open(url, timeout=6) as r:
+                if r.status == 204:
+                    return True
+        except urllib.error.HTTPError:
+            pass        # a redirect to a sign-in page lands here
+        except Exception:
+            pass
+    return False
+
+
+def wait_for_internet():
+    deadline = time.time() + INTERNET_WAIT_SECONDS
+    while True:
+        if has_internet():
+            return True
+        if time.time() > deadline:
+            return False
+        time.sleep(3)
+
+
 def join(ssid, password, country, username=""):
     """Drop the hotspot and join the home network, then reboot onto it."""
     if not connect_wifi(ssid, password, country, username):
@@ -616,6 +662,16 @@ def join(ssid, password, country, username=""):
         set_join(state="failed", ssid=ssid,
                  error="sudo could not join that network. A mistyped "
                        "password is the usual reason.")
+        mirror_log()
+        return
+
+    if not wait_for_internet():
+        log.warning("joined %s but no internet after %ds -- back to Sudo Setup",
+                    ssid, INTERNET_WAIT_SECONDS)
+        # Forget it, so the Pi does not rejoin it on its own later.
+        subprocess.run(["nmcli", "connection", "delete", ssid], capture_output=True, timeout=15)
+        restore_hotspot()
+        set_join(state="failed", ssid=ssid, error=NO_INTERNET_ERROR)
         mirror_log()
         return
 
@@ -726,6 +782,9 @@ class SetupHandler(http.server.BaseHTTPRequestHandler):
         self.send_html(render_template("reconnect.html"))
 
     def render_index(self, error=""):
+        # Coming back after a join that failed: say why, above the list.
+        if not error and JOIN.get("state") == "failed":
+            error = JOIN.get("error", "")
         html = render_template(
             "index.html",
             NETWORKS_JSON="[]",
