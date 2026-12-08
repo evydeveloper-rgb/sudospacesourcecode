@@ -14,6 +14,7 @@ PUBLIC_URL_FILE="/etc/sudo/public_url"
 REMOTE_MARKER="/var/lib/sudo-remote-enabled"
 # The last address the owner was given, to tell them when it changes.
 LAST_URL_FILE="/var/lib/sudo-remote-last-url"
+NOTIFY_SETTLE="${SUDO_LINK_NOTIFY_SETTLE:-180}"   # seconds a new link must hold before the owner is told
 CLOUDFLARED="/usr/local/bin/cloudflared"
 DASHBOARD_PORT="${SUDO_DASH_PORT:-80}"
 # Quick tunnels fail if a named-tunnel config.yml is present in ~/.cloudflared
@@ -87,12 +88,26 @@ run_tunnel() {
       # a saved link or home-screen icon opening nothing. Tell the owner the
       # new one where they already are (WhatsApp or Telegram). Only that
       # message leaves the device; there is no Sudo server in between.
+      #
+      # Only once the new link has held for NOTIFY_SETTLE seconds: when the
+      # connection drops a few times in a row each restart brings a new link,
+      # and messaging every one sent the owner a burst of links of which only
+      # the last worked (Dec 2026). The check runs in the background and
+      # sends only if this is still the current link and not yet sent.
       last="$(cat "$LAST_URL_FILE" 2>/dev/null || true)"
-      if [ "$url" != "$last" ]; then
-        echo "$url" > "$LAST_URL_FILE"
-        if [ -n "$last" ] && [ -x /usr/local/bin/sudo-notify-owner.sh ]; then
-          /usr/local/bin/sudo-notify-owner.sh "Your sudo has a new link for when you're away from home: $url (the old one no longer works)." >/dev/null 2>&1 &
-        fi
+      if [ -z "$last" ]; then
+        echo "$url" > "$LAST_URL_FILE"        # first link ever: nothing to replace
+      elif [ "$url" != "$last" ]; then
+        (
+          sleep "$NOTIFY_SETTLE"
+          [ "$(cat "$PUBLIC_URL_FILE" 2>/dev/null)" = "$url" ] || exit 0
+          exec 9>"$LAST_URL_FILE.lock"
+          flock 9
+          [ "$(cat "$LAST_URL_FILE" 2>/dev/null)" = "$url" ] && exit 0
+          echo "$url" > "$LAST_URL_FILE"
+          log "link held for ${NOTIFY_SETTLE}s -- telling the owner"
+          [ -x /usr/local/bin/sudo-notify-owner.sh ] &&             /usr/local/bin/sudo-notify-owner.sh "Your sudo has a new link for when you're away from home: $url (the old one no longer works)." >/dev/null 2>&1
+        ) &
       fi
     fi
   done
