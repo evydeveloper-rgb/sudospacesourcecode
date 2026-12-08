@@ -207,6 +207,9 @@ def scan_wifi():
                         # is not enough. The portal asks for a username too
                         # when it sees this.
                         "enterprise": "802.1X" in security.upper(),
+                        # No password: plain open networks ("" or "--")
+                        # and Enhanced Open (OWE), which encrypts without one.
+                        "open": security.strip() in ("", "--") or security.strip().upper() == "OWE",
                     })
         networks.sort(
             key=lambda x: int(x["signal"]) if x["signal"].isdigit() else 0,
@@ -322,8 +325,10 @@ def connect_wifi(ssid, password, country="US", username=""):
         # association was killed from this side and reported as a failure even
         # when it was about to succeed. Give nmcli an explicit budget and sit
         # just outside it.
-        ["nmcli", "--wait", "50", "device", "wifi", "connect", ssid,
-         "password", password],
+        ["nmcli", "--wait", "50", "device", "wifi", "connect", ssid]
+        # An open network has no password; an empty "password" argument makes nmcli
+        # expect WPA and the join fails.
+        + (["password", password] if password else []),
         capture_output=True, text=True, timeout=60,
     )
     if result.returncode != 0:

@@ -146,6 +146,13 @@ h = h.replace(_pw_block, '''<div class="flex flex-col gap-sm hidden" id="user-ro
 </div>
 ''' + _pw_block, 1)
 
+# Open networks (no password) skip the password box entirely; this note
+# stands in for it so the owner knows nothing is missing.
+_pw_open = _pw_block[:-len('PASSWORD</label>')]
+assert h.count(_pw_open) == 1, "password block not found (open)"
+h = h.replace(_pw_open, '<p class="font-body-md text-body-md text-on-surface-variant hidden" id="open-note">This network has no password. Tap Save to connect.</p>' + chr(10)
+              + _pw_open.replace('gap-sm">', 'gap-sm" id="pw-row">', 1), 1)
+
 # --- drop the mock bottom nav --------------------------------------------
 # The export carries a WIFI / THEME / INSTALL / BOT bar. Only Wi-Fi setup
 # exists here, and the buttons have no handlers, so it advertises three
@@ -219,11 +226,11 @@ function mkRow(net, manual){
       '</div>'+
     '</div>'+
     '<div class="flex items-center gap-2 relative z-10">'+
-      ((!manual && net.security)?'<span class="text-outline-variant text-xl js-lk">'+ICON.lock+'</span>':'')+
+      ((!manual && !net.open)?'<span class="text-outline-variant text-xl js-lk">'+ICON.lock+'</span>':'')+
       '<span class="material-symbols-outlined text-secondary-container hidden js-ck" style="font-variation-settings: \\'FILL\\' 1;">check_circle</span>'+
     '</div>';
   b.querySelector(".js-nm").textContent = manual ? "Other network\\u2026" : net.ssid;
-  b.addEventListener("click", function(){ manual ? pickManual(b) : pick(b, net.ssid, net.enterprise); });
+  b.addEventListener("click", function(){ manual ? pickManual(b) : pick(b, net.ssid, net.enterprise, net.open); });
   return b;
 }
 
@@ -251,15 +258,24 @@ function mark(el){
   if(sg) sg.className="text-secondary-container text-2xl js-sig";
 }
 
-function pick(el, ssid, enterprise){
+function pick(el, ssid, enterprise, open){
   reset(); mark(el);
   selectedSSID = ssid;
   document.getElementById("ssid-hidden").value = ssid;
   document.getElementById("manual-wrap").classList.add("hidden");
   document.getElementById("pw-label").textContent = "PASSWORD FOR " + ssid.toUpperCase();
   showUser(enterprise);
-  document.getElementById(enterprise ? "wifi-username" : "wifi-password").focus();
+  showPassword(!open);
+  if(open) document.getElementById("submit-btn").focus();
+  else document.getElementById(enterprise ? "wifi-username" : "wifi-password").focus();
   upd();
+}
+
+// An open network has no password to type, so its box is not shown.
+function showPassword(on){
+  document.getElementById("pw-row").classList.toggle("hidden", !on);
+  document.getElementById("open-note").classList.toggle("hidden", on);
+  if(!on) document.getElementById("wifi-password").value = "";
 }
 
 // Only networks that actually want a username get asked for one. Everyone
@@ -277,6 +293,7 @@ function pickManual(el){
   document.getElementById("manual-wrap").classList.remove("hidden");
   document.getElementById("pw-label").textContent = "PASSWORD";
   showUser(false);
+  showPassword(true);
   document.getElementById("manual-ssid").focus();
   upd();
 }
