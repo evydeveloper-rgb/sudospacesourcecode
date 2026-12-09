@@ -108,7 +108,7 @@ OUT_PATH = "/opt/sudo/openclaw/openclaw.json"
 # Plugins and tools Sudo switches on and off itself. They are dropped from the
 # carried-over lists and re-added below only when they apply.
 SUDO_PLUGINS = {"whatsapp", "admin-http-rpc", "sudo-contacts", "sudo-observer", "sudo-people", "telegram"}
-SUDO_ALSO_ALLOW = {"message", "whatsapp_contacts", "whatsapp_chats", "whatsapp_new_numbers", "image", "people"}
+SUDO_ALSO_ALLOW = {"message", "whatsapp_contacts", "whatsapp_chats", "whatsapp_new_numbers", "image", "people", "tts"}
 SUDO_LOAD_PATHS = {"/opt/sudo-openclaw/plugins/sudo-contacts", "/opt/sudo-openclaw/plugins/sudo-observer",
                    "/opt/sudo-openclaw/plugins/sudo-people"}
 
@@ -1109,6 +1109,14 @@ elif os.path.exists(tools_path):
 also = tools.setdefault("alsoAllow", [])
 if "image" not in also:
     also.append("image")
+
+# The coding profile excludes tts from every one of its tool groups (it has
+# no profile at all in OpenClaw's own catalog), so a spoken reply silently
+# never happens even though Settings and the model map both advertise it
+# ("Speaks replies aloud"). Add it back like the other tools the profile
+# strips.
+if "tts" not in also:
+    also.append("tts")
 
 tools["deny"] = sorted(deny)
 
