@@ -66,17 +66,24 @@ if [ -z "$key" ]; then
   exit 0
 fi
 key_hash=$(printf '%s' "$key" | sha256sum | cut -d' ' -f1)
-if [ ! -f "$OC_CONFIG" ] || [ "$(cat "$KEY_HASH_FILE" 2>/dev/null)" != "$key_hash" ]; then
-  # paste-api-key needs a config to update; seed one from the base if missing.
-  [ -f "$OC_CONFIG" ] || cp /opt/sudo-openclaw/openclaw.base.json "$OC_CONFIG"
-  if printf '%s\n' "$key" | "$OC_BIN" models auth paste-api-key \
-       --provider "$oc_provider" --profile-id "$oc_provider:default" >/dev/null 2>&1; then
-    printf '%s' "$key_hash" > "$KEY_HASH_FILE"
-    chmod 600 "$KEY_HASH_FILE"
-    echo "$brain key stored in OpenClaw's auth store"
-  else
-    echo "Could not store the $brain key in OpenClaw"
-  fi
+# Used to skip paste-api-key whenever this hash matched the last one we
+# wrote, on the assumption that an unchanged key means OpenClaw's own auth
+# store still has it. It doesn't: OpenClaw treats its own state as clobbered
+# under some restarts and silently replaces it with an older last-good copy
+# (the same behaviour already worked around below for the gateway token),
+# which can roll the agent's auth store back to before the key was ever
+# pasted in. The hash file never finds out, so every chat 401s until
+# something else happens to touch this script. paste-api-key only writes a
+# local file, so just run it every time and let OpenClaw no-op if nothing
+# changed.
+[ -f "$OC_CONFIG" ] || cp /opt/sudo-openclaw/openclaw.base.json "$OC_CONFIG"
+if printf '%s\n' "$key" | "$OC_BIN" models auth paste-api-key \
+     --provider "$oc_provider" --profile-id "$oc_provider:default" >/dev/null 2>&1; then
+  printf '%s' "$key_hash" > "$KEY_HASH_FILE"
+  chmod 600 "$KEY_HASH_FILE"
+  echo "$brain key stored in OpenClaw's auth store"
+else
+  echo "Could not store the $brain key in OpenClaw"
 fi
 unset key
 
@@ -101,7 +108,7 @@ OUT_PATH = "/opt/sudo/openclaw/openclaw.json"
 # Plugins and tools Sudo switches on and off itself. They are dropped from the
 # carried-over lists and re-added below only when they apply.
 SUDO_PLUGINS = {"whatsapp", "admin-http-rpc", "sudo-contacts", "sudo-observer", "sudo-people", "telegram"}
-SUDO_ALSO_ALLOW = {"message", "whatsapp_contacts", "whatsapp_chats", "whatsapp_new_numbers", "image", "people"}
+SUDO_ALSO_ALLOW = {"message", "whatsapp_contacts", "whatsapp_chats", "whatsapp_new_numbers", "image", "people", "tts"}
 SUDO_LOAD_PATHS = {"/opt/sudo-openclaw/plugins/sudo-contacts", "/opt/sudo-openclaw/plugins/sudo-observer",
                    "/opt/sudo-openclaw/plugins/sudo-people"}
 
@@ -1102,6 +1109,14 @@ elif os.path.exists(tools_path):
 also = tools.setdefault("alsoAllow", [])
 if "image" not in also:
     also.append("image")
+
+# The coding profile excludes tts from every one of its tool groups (it has
+# no profile at all in OpenClaw's own catalog), so a spoken reply silently
+# never happens even though Settings and the model map both advertise it
+# ("Speaks replies aloud"). Add it back like the other tools the profile
+# strips.
+if "tts" not in also:
+    also.append("tts")
 
 tools["deny"] = sorted(deny)
 
