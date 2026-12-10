@@ -61,12 +61,19 @@ oc_provider="$brain"
 # updater kept it, so Sudo's own plugins were silently blocked. Every run puts
 # it right.
 chown -R root:root /opt/sudo-openclaw 2>/dev/null || true
-if [ -z "$key" ]; then
+# Signed in with ChatGPT is a brain with no key: the sign-in lives in
+# OpenClaw's own auth store. Skipping on "no key" left such an owner with no
+# agent config at all, so the gateway never started.
+chatgpt=$(python3 -c 'import json
+c = json.load(open("/opt/sudo/config.json", encoding="utf-8"))
+print(1 if c.get("brain") == "chatgpt" and c.get("chatgpt_signed_in") else 0)' 2>/dev/null || echo 0)
+if [ -z "$key" ] && [ "$chatgpt" != 1 ]; then
   echo "No OpenRouter key yet — skip"
   exit 0
 fi
+[ -f "$OC_CONFIG" ] || cp /opt/sudo-openclaw/openclaw.base.json "$OC_CONFIG"
 key_hash=$(printf '%s' "$key" | sha256sum | cut -d' ' -f1)
-if [ ! -f "$OC_CONFIG" ] || [ "$(cat "$KEY_HASH_FILE" 2>/dev/null)" != "$key_hash" ]; then
+if [ -n "$key" ] && { [ ! -f "$OC_CONFIG" ] || [ "$(cat "$KEY_HASH_FILE" 2>/dev/null)" != "$key_hash" ]; }; then
   # paste-api-key needs a config to update; seed one from the base if missing.
   [ -f "$OC_CONFIG" ] || cp /opt/sudo-openclaw/openclaw.base.json "$OC_CONFIG"
   if printf '%s\n' "$key" | "$OC_BIN" models auth paste-api-key \

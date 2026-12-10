@@ -599,6 +599,10 @@ DIRECT_BRAINS = (
 )
 
 
+NEEDS_BRAIN_ERROR = ("Your agent needs a brain before it can use WhatsApp. Add an API key "
+                     "or your Sudo credit code in Settings, then press Show QR code again.")
+
+
 def agent_brain(cfg):
     """{provider, name, model} for the key the agent thinks with, or None."""
     if cfg.get("brain") == "chatgpt" and cfg.get("chatgpt_signed_in"):
@@ -847,6 +851,37 @@ def credit_start():
     if credit_read().get("or_key") and not credit_in_use():
         credit_switch_on()
     return True, out
+
+
+def credit_auto_start():
+    """A card Sudo flashed carries a $5 code. Use it as soon as the agent has
+    no brain, so a new owner never meets an agent that cannot think: the agent
+    only starts once it has one, and WhatsApp and Telegram need it running.
+    An owner who already added a key keeps it. True when there is a brain."""
+    if agent_brain(read_json_file(CONFIG)):
+        return True
+    data = credit_read()
+    if data.get("started") or not data.get("claim_code"):
+        return False
+    ok, out = credit_start()
+    print(f"credit auto-start: {'ok' if ok else out}", flush=True)
+    return ok and bool(agent_brain(read_json_file(CONFIG)))
+
+
+def credit_auto_start_loop():
+    """Retry until the code is used: the first boot is usually still on the
+    setup hotspot, with no internet."""
+    time.sleep(20)
+    while True:
+        try:
+            data = credit_read()
+            if data.get("started") or not data.get("claim_code"):
+                return
+            if credit_auto_start():
+                return
+        except Exception as exc:   # noqa: BLE001
+            print(f"credit auto-start failed: {exc}", flush=True)
+        time.sleep(120)
 
 
 def credit_redeem(code):
@@ -5636,6 +5671,12 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
             if account not in ("owner", "agent"):
                 self.send_json({"error": "Unknown account"}, code=400)
                 return True
+            # The agent only starts once it has a brain: before that the
+            # config step skips and the gateway refuses the stub config the
+            # plugin install leaves. Waiting would never produce a code.
+            if not credit_auto_start():
+                self.send_json({"error": NEEDS_BRAIN_ERROR}, code=409)
+                return True
             try:
                 payload = openclaw_rpc_patient("web.login.start", {"accountId": account}, timeout=45)
             except Exception as exc:
@@ -7665,6 +7706,7 @@ if __name__ == "__main__":
     threading.Thread(target=telegram_local_loop, name="telegram-local", daemon=True).start()
     threading.Thread(target=channel_watch_loop, name="channel-watch", daemon=True).start()
     threading.Thread(target=credit_notify_loop, name="credit-watch", daemon=True).start()
+    threading.Thread(target=credit_auto_start_loop, name="credit-auto-start", daemon=True).start()
 
     print(f"Sudo Dashboard listening on {BIND}:{PORT} remote={remote_enabled()}")
     server.serve_forever()
